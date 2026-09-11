@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f8fafc;
+  --foreground: #0f172a;
+
+  /* Procucev Official Brand Tokens */
+  --brand-navy: #003882;
+  --brand-navy-dark: #00265c;
+  --brand-navy-light: #0d4bb8;
+  --brand-orange: #FF4D00;
+  --brand-orange-hover: #E04400;
+  --brand-orange-light: #fff2ec;
+  --brand-cyan: #00D2FF;
+  --brand-cyan-dark: #00a4c7;
+  --brand-magenta: #D91E9E;
+  --brand-steel: #003B73;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+
+  --color-brand-navy: #003882;
+  --color-brand-navy-dark: #00265c;
+  --color-brand-navy-light: #0d4bb8;
+  --color-brand-orange: #FF4D00;
+  --color-brand-orange-hover: #E04400;
+  --color-brand-orange-light: #fff2ec;
+  --color-brand-cyan: #00D2FF;
+  --color-brand-cyan-dark: #00a4c7;
+  --color-brand-magenta: #D91E9E;
+  --color-brand-steel: #003B73;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #090d16;
+    --foreground: #f1f5f9;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
