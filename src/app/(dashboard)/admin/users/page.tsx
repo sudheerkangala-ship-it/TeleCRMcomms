@@ -53,50 +53,58 @@ export default async function AdminUsersPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800/60 font-sans">
-                {users.map((u) => {
-                  const team = teams.find((t) => t.id === u.teamId);
-                  return (
-                    <tr
-                      key={u.id}
-                      className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors"
-                    >
-                      <td className="py-3 px-4 font-medium text-zinc-900 dark:text-zinc-100">
-                        {u.firstName} {u.lastName}
-                      </td>
-                      <td className="py-3 px-4 text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5">
-                        <Mail className="w-3 h-3 text-zinc-400" />
-                        {u.email}
-                      </td>
-                      <td className="py-3 px-4">
-                        <Badge variant={roleVariants[u.role] || 'secondary'}>
-                          {u.role.replace('_', ' ')}
-                        </Badge>
-                      </td>
-                      <td className="py-3 px-4 text-zinc-600 dark:text-zinc-400">
-                        {team ? team.name : <span className="text-zinc-400 italic">No Team</span>}
-                      </td>
-                      <td className="py-3 px-4 font-mono text-zinc-600 dark:text-zinc-300">
-                        {u.phone || '-'}
-                      </td>
-                      <td className="py-3 px-4">
-                        {u.isActive ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                            Active
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] text-zinc-400">
-                            <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
-                            Inactive
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4 text-zinc-500 whitespace-nowrap">
-                        {formatDate(u.createdAt)}
-                      </td>
-                    </tr>
-                  );
-                })}
+                {users.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="py-12 text-center text-zinc-500 text-xs">
+                      No registered users found. Create your first team member using the button above.
+                    </td>
+                  </tr>
+                ) : (
+                  users.map((u) => {
+                    const team = teams.find((t) => t.id === u.teamId);
+                    return (
+                      <tr
+                        key={u.id}
+                        className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors"
+                      >
+                        <td className="py-3 px-4 font-medium text-zinc-900 dark:text-zinc-100">
+                          {u.firstName} {u.lastName}
+                        </td>
+                        <td className="py-3 px-4 text-zinc-600 dark:text-zinc-300 flex items-center gap-1.5">
+                          <Mail className="w-3 h-3 text-zinc-400" />
+                          {u.email}
+                        </td>
+                        <td className="py-3 px-4">
+                          <Badge variant={roleVariants[u.role] || 'secondary'} className="capitalize">
+                            {u.role.replace('_', ' ')}
+                          </Badge>
+                        </td>
+                        <td className="py-3 px-4 text-zinc-600 dark:text-zinc-400">
+                          {team ? team.name : <span className="text-zinc-400 italic">No Squad Assigned</span>}
+                        </td>
+                        <td className="py-3 px-4 text-zinc-600 dark:text-zinc-300 font-mono">
+                          {u.phone || '—'}
+                        </td>
+                        <td className="py-3 px-4">
+                          {u.isActive ? (
+                            <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                              Active
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 text-zinc-400 font-medium">
+                              <span className="w-1.5 h-1.5 rounded-full bg-zinc-400" />
+                              Inactive
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-zinc-500 whitespace-nowrap">
+                          {formatDate(u.createdAt)}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>

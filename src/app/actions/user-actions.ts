@@ -7,7 +7,6 @@ import { requireRole } from '@/lib/auth/session';
 import { logActivity } from '@/lib/audit/logger';
 import { z } from 'zod';
 import { revalidatePath } from 'next/cache';
-import { DEMO_USERS, DEMO_TEAMS } from '@/db/seed/seed-foundation';
 
 const CreateUserSchema = z.object({
   firstName: z.string().min(1, 'First name is required'),
@@ -43,19 +42,11 @@ export async function getUsersList() {
       .from(users)
       .orderBy(desc(users.createdAt));
 
-    if (userRows.length > 0) {
-      return userRows;
-    }
+    return userRows;
   } catch (err) {
-    console.warn('DB query failed, returning demo users:', err);
+    console.error('DB query failed for users:', err);
+    return [];
   }
-
-  // Fallback to seeded demo users
-  return DEMO_USERS.map((u) => ({
-    ...u,
-    teamId: (u as { teamId?: string }).teamId || null,
-    createdAt: new Date(),
-  }));
 }
 
 export async function getTeamsList() {
@@ -67,19 +58,11 @@ export async function getTeamsList() {
       .from(teams)
       .orderBy(desc(teams.createdAt));
 
-    if (teamRows.length > 0) {
-      return teamRows;
-    }
+    return teamRows;
   } catch (err) {
-    console.warn('DB query failed, returning demo teams:', err);
+    console.error('DB query failed for teams:', err);
+    return [];
   }
-
-  return DEMO_TEAMS.map((t) => ({
-    ...t,
-    leadId: null,
-    createdAt: new Date(),
-    updatedAt: new Date(),
-  }));
 }
 
 export async function createUser(data: unknown) {

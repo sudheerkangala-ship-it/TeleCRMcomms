@@ -14,7 +14,6 @@ import { eq, and, desc, asc, sql, isNull, inArray } from 'drizzle-orm';
 import { getCurrentUser, requireRole } from '@/lib/auth/session';
 import { logActivity } from '@/lib/audit/logger';
 import { icsVoice } from '@/lib/integrations/ics/adapter';
-import { INITIAL_DISPOSITIONS } from '@/db/seed/seed-foundation';
 import { validateCallSubmission, calculateFollowUpSla } from '@/lib/calling/rules';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -37,16 +36,11 @@ export async function getDispositionsList() {
       .where(eq(dispositions.active, true))
       .orderBy(asc(dispositions.sortOrder));
 
-    if (list.length > 0) return list;
+    return list;
   } catch (err) {
-    console.warn('DB query failed for dispositions, returning seeded fallback:', err);
+    console.error('DB query failed for dispositions:', err);
+    return [];
   }
-
-  return INITIAL_DISPOSITIONS.map((d, i) => ({
-    id: `disp-${i + 1}`,
-    ...d,
-    createdAt: new Date(),
-  }));
 }
 
 export async function createDisposition(data: unknown) {
@@ -102,7 +96,7 @@ export async function initiateCallAction(params: {
 
 export interface LogCallParams {
   contactId: string;
-  dispositionId: string;
+  dispositionId?: string;
   durationSeconds: number;
   talkTimeSeconds: number;
   status: 'connected' | 'no-answer' | 'busy' | 'switched-off' | 'invalid-number' | 'wrong-person' | 'call-back-later' | 'dnd';
@@ -312,82 +306,17 @@ export async function getFollowUpsList(view: 'today' | 'overdue' | 'upcoming' = 
       .orderBy(asc(followUps.dueAt))
       .limit(50);
 
-    if (rows.length > 0) {
-      return rows.map((r) => {
-        const sla = calculateFollowUpSla(r.dueAt, r.rescheduleCount || 0, now);
-        return {
-          ...r,
-          ...sla,
-        };
-      });
-    }
+    return rows.map((r) => {
+      const sla = calculateFollowUpSla(r.dueAt, r.rescheduleCount || 0, now);
+      return {
+        ...r,
+        ...sla,
+      };
+    });
   } catch (err) {
-    console.warn('DB query failed for follow-ups, returning mock list:', err);
+    console.error('DB query failed for follow-ups:', err);
+    return [];
   }
-
-  // Realistic mock follow-ups for demonstration
-  return [
-    {
-      id: 'fu-1',
-      contactId: 'c-101',
-      assignedTo: currentUser.id,
-      dueAt: new Date(Date.now() - 5 * 3600000), // 5 hours overdue -> ESCALATED
-      channel: 'call' as const,
-      purpose: 'Verify Payment Terms & Issue Demo Access',
-      notes: 'Rajesh requested comparison against existing distributor price.',
-      status: 'pending' as const,
-      rescheduleCount: 1,
-      contactFirstName: 'Rajesh',
-      contactLastName: 'Sharma',
-      contactPhone: '+91 98200 11223',
-      assigneeFirstName: currentUser.firstName,
-      assigneeLastName: currentUser.lastName,
-      isOverdue: true,
-      overdueHours: 5.0,
-      isEscalated: true,
-      isExcessiveReschedule: false,
-    },
-    {
-      id: 'fu-2',
-      contactId: 'c-102',
-      assignedTo: currentUser.id,
-      dueAt: new Date(Date.now() + 2 * 3600000), // Today in 2 hours
-      channel: 'whatsapp' as const,
-      purpose: 'Share Catalog & Brochure',
-      notes: 'Customer asked for technical PDF on polymers.',
-      status: 'pending' as const,
-      rescheduleCount: 3, // 3 reschedules -> FLAGGED
-      contactFirstName: 'Vikram',
-      contactLastName: 'Patel',
-      contactPhone: '+91 98200 44556',
-      assigneeFirstName: currentUser.firstName,
-      assigneeLastName: currentUser.lastName,
-      isOverdue: false,
-      overdueHours: 0,
-      isEscalated: false,
-      isExcessiveReschedule: true,
-    },
-    {
-      id: 'fu-3',
-      contactId: 'c-103',
-      assignedTo: currentUser.id,
-      dueAt: new Date(Date.now() + 86400000), // Tomorrow
-      channel: 'call' as const,
-      purpose: 'Follow-up on RFQ #4921 Quotes',
-      notes: 'Spoke with purchase manager. Quotation under internal review.',
-      status: 'pending' as const,
-      rescheduleCount: 0,
-      contactFirstName: 'Amit',
-      contactLastName: 'Verma',
-      contactPhone: '+91 98200 77889',
-      assigneeFirstName: currentUser.firstName,
-      assigneeLastName: currentUser.lastName,
-      isOverdue: false,
-      overdueHours: 0,
-      isEscalated: false,
-      isExcessiveReschedule: false,
-    },
-  ];
 }
 
 export async function rescheduleFollowUpAction(params: {
@@ -533,109 +462,11 @@ export async function getCallLogsList() {
       .orderBy(desc(callLogs.createdAt))
       .limit(100);
 
-    if (rows.length > 0) return rows;
+    return rows;
   } catch (err) {
-    console.warn('DB query failed for call logs, returning mock data:', err);
+    console.error('DB query failed for call logs:', err);
+    return [];
   }
-
-  // Realistic mock call logs for demo
-  return [
-    {
-      id: 'cl-log-1',
-      contactId: 'c-101',
-      callerId: currentUser.id,
-      dispositionId: 'disp-2',
-      duration: 184,
-      durationSeconds: 195,
-      notes: 'Customer inquired about volume tier pricing for 200 metric tons of steel beams.',
-      sentiment: 'positive',
-      createdAt: new Date(Date.now() - 35 * 60000),
-      contactFirstName: 'Rajesh',
-      contactLastName: 'Sharma',
-      contactPhone: '+91 98200 11223',
-      companyName: 'Apex Steel & Infrastructure',
-      callerFirstName: currentUser.firstName,
-      callerLastName: currentUser.lastName,
-      dispositionName: 'Demo Scheduled',
-      dispositionCategory: 'positive',
-    },
-    {
-      id: 'cl-log-2',
-      contactId: 'c-102',
-      callerId: currentUser.id,
-      dispositionId: 'disp-3',
-      duration: 96,
-      durationSeconds: 110,
-      notes: 'Requested product catalog and spec sheet over WhatsApp.',
-      sentiment: 'neutral',
-      createdAt: new Date(Date.now() - 110 * 60000),
-      contactFirstName: 'Vikram',
-      contactLastName: 'Patel',
-      contactPhone: '+91 98200 44556',
-      companyName: 'Gujarat Polymers LLP',
-      callerFirstName: currentUser.firstName,
-      callerLastName: currentUser.lastName,
-      dispositionName: 'Information Requested',
-      dispositionCategory: 'neutral',
-    },
-    {
-      id: 'cl-log-3',
-      contactId: 'c-103',
-      callerId: currentUser.id,
-      dispositionId: 'disp-5',
-      duration: 215,
-      durationSeconds: 230,
-      notes: 'Procurement manager confirmed RFQ submission pending for next month.',
-      sentiment: 'positive',
-      createdAt: new Date(Date.now() - 240 * 60000),
-      contactFirstName: 'Ananya',
-      contactLastName: 'Deshmukh',
-      contactPhone: '+91 98200 77889',
-      companyName: 'Deccan Electro Mechanicals',
-      callerFirstName: currentUser.firstName,
-      callerLastName: currentUser.lastName,
-      dispositionName: 'Interested / RFP Lead',
-      dispositionCategory: 'positive',
-    },
-    {
-      id: 'cl-log-4',
-      contactId: 'c-104',
-      callerId: currentUser.id,
-      dispositionId: 'disp-7',
-      duration: 42,
-      durationSeconds: 50,
-      notes: 'Busy in vendor meeting, asked to call back next Tuesday at 3 PM.',
-      sentiment: 'neutral',
-      createdAt: new Date(Date.now() - 360 * 60000),
-      contactFirstName: 'Sunil',
-      contactLastName: 'Mehta',
-      contactPhone: '+91 98200 33221',
-      companyName: 'Bharat Forgings Pvt Ltd',
-      callerFirstName: currentUser.firstName,
-      callerLastName: currentUser.lastName,
-      dispositionName: 'Callback Requested',
-      dispositionCategory: 'neutral',
-    },
-    {
-      id: 'cl-log-5',
-      contactId: 'c-105',
-      callerId: currentUser.id,
-      dispositionId: 'disp-9',
-      duration: 18,
-      durationSeconds: 22,
-      notes: 'Wrong person answered, provided accounts department number.',
-      sentiment: 'negative',
-      createdAt: new Date(Date.now() - 500 * 60000),
-      contactFirstName: 'Kavita',
-      contactLastName: 'Iyer',
-      contactPhone: '+91 98200 99887',
-      companyName: 'Southern Heavy Spares',
-      callerFirstName: currentUser.firstName,
-      callerLastName: currentUser.lastName,
-      dispositionName: 'Wrong Number / Contact',
-      dispositionCategory: 'negative',
-    },
-  ];
 }
 
 // Backwards compatibility alias

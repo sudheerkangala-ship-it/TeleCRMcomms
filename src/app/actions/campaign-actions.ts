@@ -28,155 +28,6 @@ const CreateCampaignSchema = z.object({
   throttlePerMinute: z.number().int().min(1).max(2000).default(60),
 });
 
-const SEEDED_CAMPAIGNS = [
-  {
-    id: 'camp-1',
-    name: 'Q3 Structural Steel Procurement Blast',
-    objective: 'Notify all active West Zone civil contractors of bulk rebar & beam arrivals',
-    channels: ['sms'],
-    segmentName: 'Cold Steel Buyers — Maharashtra & Gujarat',
-    scheduleType: 'immediate' as const,
-    throttlePerMinute: 120,
-    status: 'running' as const,
-    stats: {
-      totalTargeted: 4800,
-      sent: 4120,
-      delivered: 4050,
-      read: 0,
-      failed: 70,
-      suppressed: 180,
-      replied: 240,
-      rfqsAttributed: 38,
-      registrationsAttributed: 14,
-    },
-    startedAt: new Date(Date.now() - 3 * 3600000),
-    createdAt: new Date(Date.now() - 4 * 3600000),
-  },
-  {
-    id: 'camp-2',
-    name: 'Gujarat Industrial Valve Supplier Drive',
-    objective: 'Share digital product catalog and technical spec sheets with plant engineers',
-    channels: ['whatsapp'],
-    segmentName: 'Uncontacted Chemical Plant Engineers',
-    scheduleType: 'immediate' as const,
-    throttlePerMinute: 80,
-    status: 'completed' as const,
-    stats: {
-      totalTargeted: 2500,
-      sent: 2500,
-      delivered: 2460,
-      read: 1980,
-      failed: 40,
-      suppressed: 65,
-      replied: 320,
-      rfqsAttributed: 45,
-      registrationsAttributed: 28,
-    },
-    startedAt: new Date(Date.now() - 48 * 3600000),
-    completedAt: new Date(Date.now() - 44 * 3600000),
-    createdAt: new Date(Date.now() - 50 * 3600000),
-  },
-  {
-    id: 'camp-3',
-    name: 'Auto Ancillary Telecalling Drive',
-    objective: 'Direct caller outreach to Pune & Chennai Tier-1 automotive parts manufacturers',
-    channels: ['call'],
-    segmentName: 'Tier-1 Auto Component Buyers',
-    scheduleType: 'drip' as const,
-    throttlePerMinute: 20,
-    status: 'running' as const,
-    stats: {
-      totalTargeted: 1200,
-      sent: 840,
-      delivered: 710,
-      read: 0,
-      failed: 130,
-      suppressed: 22,
-      replied: 410,
-      rfqsAttributed: 52,
-      registrationsAttributed: 19,
-    },
-    startedAt: new Date(Date.now() - 6 * 3600000),
-    createdAt: new Date(Date.now() - 8 * 3600000),
-  },
-];
-
-const SEEDED_DRIPS: DripSequence[] = [
-  {
-    id: 'drip-1',
-    name: 'Unreached Lead Multi-Channel Recovery',
-    description: 'Recovers unanswered cold calls by automatically dispatching WhatsApp catalog followed by SMS callback link.',
-    active: true,
-    contactsEnrolled: 840,
-    completionRate: 64,
-    steps: [
-      {
-        stepNumber: 1,
-        channel: 'call',
-        title: 'Initial Cold Outbound Dial',
-        delayHours: 0,
-        condition: 'always',
-      },
-      {
-        stepNumber: 2,
-        channel: 'whatsapp',
-        title: 'Share Digital Catalog & Brochure',
-        delayHours: 2,
-        condition: 'if_unreached',
-        templateName: 'procucev_catalog_share_v1',
-      },
-      {
-        stepNumber: 3,
-        channel: 'sms',
-        title: 'Direct Callback Link via DLT SMS',
-        delayHours: 24,
-        condition: 'if_no_reply',
-        templateName: 'Price Index & Steel Bulletin',
-      },
-      {
-        stepNumber: 4,
-        channel: 'call',
-        title: 'Senior Executive Escalation Callback',
-        delayHours: 72,
-        condition: 'always',
-      },
-    ],
-  },
-  {
-    id: 'drip-2',
-    name: 'B2B Supplier Accreditation Onboarding',
-    description: 'Step-by-step supplier qualification workflow guiding industrial manufacturers through GSTIN and ISO upload.',
-    active: true,
-    contactsEnrolled: 420,
-    completionRate: 78,
-    steps: [
-      {
-        stepNumber: 1,
-        channel: 'email',
-        title: 'Official Supplier Onboarding Invitation',
-        delayHours: 0,
-        condition: 'always',
-        templateName: 'Supplier Verification Onboarding',
-      },
-      {
-        stepNumber: 2,
-        channel: 'whatsapp',
-        title: 'GSTIN & Document Verification Reminder',
-        delayHours: 48,
-        condition: 'if_no_reply',
-        templateName: 'procucev_catalog_share_v1',
-      },
-      {
-        stepNumber: 3,
-        channel: 'call',
-        title: 'Vendor Manager Verification Call',
-        delayHours: 96,
-        condition: 'always',
-      },
-    ],
-  },
-];
-
 export async function getCampaignsList(status?: string) {
   try {
     const rows = await db
@@ -186,6 +37,7 @@ export async function getCampaignsList(status?: string) {
         objective: campaigns.objective,
         channels: campaigns.channels,
         scheduleType: campaigns.scheduleType,
+        scheduledAt: campaigns.scheduledAt,
         throttlePerMinute: campaigns.throttlePerMinute,
         status: campaigns.status,
         stats: campaigns.stats,
@@ -201,20 +53,14 @@ export async function getCampaignsList(status?: string) {
       .orderBy(desc(campaigns.createdAt))
       .limit(50);
 
-    if (rows.length > 0) {
-      if (status && status !== 'all') {
-        return rows.filter((r) => r.status === status);
-      }
-      return rows;
+    if (status && status !== 'all') {
+      return rows.filter((r) => r.status === status);
     }
+    return rows;
   } catch (err) {
-    console.warn('DB query failed for campaigns, returning seeded fallback:', err);
+    console.error('DB query failed for campaigns:', err);
+    return [];
   }
-
-  if (status && status !== 'all') {
-    return SEEDED_CAMPAIGNS.filter((c) => c.status === status);
-  }
-  return SEEDED_CAMPAIGNS;
 }
 
 export async function createCampaignAction(rawData: z.infer<typeof CreateCampaignSchema>) {
@@ -309,7 +155,26 @@ export async function toggleCampaignStatusAction(campaignId: string, action: 'pa
 }
 
 export async function getDripSequencesList(): Promise<DripSequence[]> {
-  return SEEDED_DRIPS;
+  try {
+    const rows = await db
+      .select()
+      .from(campaigns)
+      .where(eq(campaigns.scheduleType, 'drip'))
+      .orderBy(desc(campaigns.createdAt));
+
+    return rows.map((c) => ({
+      id: c.id,
+      name: c.name,
+      description: c.objective || '',
+      active: c.status === 'running',
+      contactsEnrolled: c.stats?.totalTargeted || 0,
+      completionRate: 0,
+      steps: [],
+    }));
+  } catch (err) {
+    console.error('DB query failed for drip sequences:', err);
+    return [];
+  }
 }
 
 export async function getApolloStatus(): Promise<ApolloCreditStatus> {
@@ -328,24 +193,26 @@ export async function runApolloEnrichmentAction(contactIds: string[]) {
 
   for (const cid of contactIds) {
     // 1. Fetch contact details
-    let targetName = 'Rajesh Sharma';
-    let targetCompany = 'Apex Infrastructure';
+    let targetName = '';
+    let targetCompany = '';
     try {
       const c = await db
         .select({
           firstName: contacts.firstName,
           lastName: contacts.lastName,
-          companyId: contacts.companyId,
+          companyName: companies.name,
         })
         .from(contacts)
+        .leftJoin(companies, eq(contacts.companyId, companies.id))
         .where(eq(contacts.id, cid))
         .limit(1);
 
       if (c.length > 0) {
         targetName = `${c[0].firstName} ${c[0].lastName}`.trim();
+        targetCompany = c[0].companyName || '';
       }
     } catch (err) {
-      console.warn('DB fetch contact for enrichment failed, using demo fallback:', err);
+      console.error('DB fetch contact for enrichment failed:', err);
     }
 
     // 2. Query Apollo.io Adapter

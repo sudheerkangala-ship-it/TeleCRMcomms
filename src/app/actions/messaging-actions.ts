@@ -9,7 +9,7 @@ import {
   contacts,
   users,
 } from '@/db/schema';
-import { eq, and, desc, asc, sql, or, inArray, like } from 'drizzle-orm';
+import { eq, and, desc, asc, sql, or, inArray, like, ilike } from 'drizzle-orm';
 import { getCurrentUser, requireRole } from '@/lib/auth/session';
 import { logActivity } from '@/lib/audit/logger';
 import { multiChannelDispatcher } from '@/lib/integrations/messaging/adapter';
@@ -25,8 +25,8 @@ import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 const CreateTemplateSchema = z.object({
+  name: z.string().min(2, 'Name is required'),
   channel: z.enum(['sms', 'whatsapp', 'email', 'rcs']),
-  name: z.string().min(3, 'Template name is required'),
   category: z.string().min(2, 'Category is required'),
   subject: z.string().optional(),
   body: z.string().min(5, 'Message body is required'),
@@ -36,103 +36,18 @@ const CreateTemplateSchema = z.object({
   language: z.string().default('en'),
 });
 
-const SEEDED_TEMPLATES = [
-  {
-    id: 'tmpl-dlt-1',
-    channel: 'sms' as const,
-    name: 'Industrial RFQ Notification',
-    category: 'transactional',
-    subject: null,
-    body: 'Dear {#contact_name#}, your RFQ for {#product#} has received 3 verified quotes on Procucev. View at procucev.com/rfq - Procucev',
-    variables: {
-      contact_name: { type: 'string', required: true },
-      product: { type: 'string', required: true },
-    },
-    dltTemplateId: '1107161829384756201',
-    dltHeader: 'PRCUEV',
-    whatsappTemplateName: null,
-    approvalStatus: 'approved' as const,
-    language: 'en',
-    active: true,
-    createdAt: new Date(),
-  },
-  {
-    id: 'tmpl-dlt-2',
-    channel: 'sms' as const,
-    name: 'Price Index & Steel Bulletin',
-    category: 'service_implicit',
-    subject: null,
-    body: 'Hello {#contact_name#}, the updated Q3 steel and polymer index for {#city#} is now published. Check trends at procucev.com/index - Procucev',
-    variables: {
-      contact_name: { type: 'string', required: true },
-      city: { type: 'string', required: true },
-    },
-    dltTemplateId: '1107161829384756202',
-    dltHeader: 'PRCUEV',
-    whatsappTemplateName: null,
-    approvalStatus: 'approved' as const,
-    language: 'en',
-    active: true,
-    createdAt: new Date(),
-  },
-  {
-    id: 'tmpl-wa-1',
-    channel: 'whatsapp' as const,
-    name: 'Catalog & Spec Sheet Share',
-    category: 'marketing',
-    subject: null,
-    body: 'Hi {{contact_name}}, thank you for speaking with our calling team. Here is the verified technical catalog and volume pricing tiers for {{product}} from Procucev.',
-    variables: {
-      contact_name: { type: 'string', required: true },
-      product: { type: 'string', required: true },
-    },
-    dltTemplateId: null,
-    dltHeader: null,
-    whatsappTemplateName: 'procucev_catalog_share_v1',
-    approvalStatus: 'approved' as const,
-    language: 'en',
-    active: true,
-    createdAt: new Date(),
-  },
-  {
-    id: 'tmpl-email-1',
-    channel: 'email' as const,
-    name: 'Supplier Verification Onboarding',
-    category: 'service_explicit',
-    subject: 'Procucev B2B Supplier Verification & Onboarding — {{company_name}}',
-    body: 'Dear {{contact_name}},\n\nFollowing our discussion today, Procucev invites {{company_name}} to onboard as an accredited industrial supplier.\n\nPlease upload your GSTIN and ISO certifications through your supplier portal.\n\nBest regards,\nProcucev Procurement Operations',
-    variables: {
-      contact_name: { type: 'string', required: true },
-      company_name: { type: 'string', required: true },
-    },
-    dltTemplateId: null,
-    dltHeader: null,
-    whatsappTemplateName: null,
-    approvalStatus: 'approved' as const,
-    language: 'en',
-    active: true,
-    createdAt: new Date(),
-  },
-];
-
 export async function getTemplatesList(channel?: string) {
   try {
     let query = db.select().from(templates).where(eq(templates.active, true));
     const rows = await query.orderBy(asc(templates.createdAt));
-    if (rows.length > 0) {
-      if (channel && channel !== 'all') {
-        return rows.filter((r) => r.channel === channel);
-      }
-      return rows;
+    if (channel && channel !== 'all') {
+      return rows.filter((r) => r.channel === channel);
     }
+    return rows;
   } catch (err) {
-    console.warn('DB query failed for templates, using seeded templates fallback:', err);
+    console.error('DB query failed for templates:', err);
+    return [];
   }
-
-  if (channel && channel !== 'all') {
-    return SEEDED_TEMPLATES.filter((t) => t.channel === channel);
-  }
-  return SEEDED_TEMPLATES;
 }
 
 export async function createTemplateAction(rawData: z.infer<typeof CreateTemplateSchema>) {
@@ -333,8 +248,8 @@ export async function getSuppressionList(searchQuery?: string, filterReason?: st
     let query = db.select().from(suppressionList);
     const conditions = [];
 
-    if (searchQuery) {
-      conditions.push(like(suppressionList.value, `%${searchQuery}%`));
+    if (searchQuery && searchQuery.trim()) {
+      conditions.push(ilike(suppressionList.value, `%${searchQuery.trim()}%`));
     }
     if (filterReason && filterReason !== 'all') {
       conditions.push(eq(suppressionList.reason, filterReason as any));
@@ -345,47 +260,11 @@ export async function getSuppressionList(searchQuery?: string, filterReason?: st
     }
 
     const rows = await query.orderBy(desc(suppressionList.addedAt)).limit(50);
-    if (rows.length > 0) return rows;
+    return rows;
   } catch (err) {
-    console.warn('DB query suppression failed, returning seeded fallback:', err);
+    console.error('DB query suppression failed:', err);
+    return [];
   }
-
-  // Mock Suppression Records
-  const mockSuppression: SuppressionItem[] = [
-    {
-      id: 'sup-1',
-      value: '+919820099999',
-      channel: 'all',
-      reason: 'dnd_registry',
-      addedAt: new Date(Date.now() - 7 * 86400000),
-    },
-    {
-      id: 'sup-2',
-      value: '+919820088888',
-      channel: 'sms',
-      reason: 'user_opt_out',
-      addedAt: new Date(Date.now() - 2 * 86400000),
-    },
-    {
-      id: 'sup-3',
-      value: 'bounced.purchasing@invalid-steel.in',
-      channel: 'email',
-      reason: 'bounce_hard',
-      addedAt: new Date(Date.now() - 12 * 86400000),
-    },
-    {
-      id: 'sup-4',
-      value: '+919820077777',
-      channel: 'whatsapp',
-      reason: 'complaint',
-      addedAt: new Date(Date.now() - 1 * 86400000),
-    },
-  ];
-
-  if (searchQuery) {
-    return mockSuppression.filter((s) => s.value.includes(searchQuery));
-  }
-  return mockSuppression;
 }
 
 export async function addToSuppressionAction(data: {
@@ -460,42 +339,56 @@ export async function removeFromSuppressionAction(id: string) {
 }
 
 export async function getDeliveryHealthMetrics(): Promise<DeliveryHealthMetrics> {
-  return {
-    totalDispatched24h: 14280,
-    overallDeliveryRate: 98.6,
-    overallBounceRate: 0.8,
-    medianLatencySeconds: 1.4,
-    channelBreakdown: [
-      {
-        channel: 'whatsapp',
-        sent24h: 6840,
-        delivered24h: 6790,
-        failed24h: 50,
-        deliveryRate: 99.3,
-        avgLatencySeconds: 0.9,
-      },
-      {
-        channel: 'sms',
-        sent24h: 5410,
-        delivered24h: 5290,
-        failed24h: 120,
-        deliveryRate: 97.8,
-        avgLatencySeconds: 1.8,
-      },
-      {
-        channel: 'email',
-        sent24h: 2030,
-        delivered24h: 1995,
-        failed24h: 35,
-        deliveryRate: 98.3,
-        avgLatencySeconds: 2.1,
-      },
-    ],
-    topErrorCodes: [
-      { code: 'DND_ACTIVE', count: 78, description: 'National Consumer Preference Register (DND block)' },
-      { code: 'ABSENT_SUBSCRIBER', count: 42, description: 'Handset switched off or out of network coverage' },
-      { code: 'INVALID_HEADER', count: 18, description: 'DLT header mismatch or unregistered sender identity' },
-      { code: 'MAILBOX_FULL', count: 17, description: 'Corporate mailbox quota exceeded' },
-    ],
-  };
+  try {
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 3600000);
+    const msgs = await db
+      .select({
+        channel: messages.channel,
+        status: messages.status,
+      })
+      .from(messages)
+      .where(sql`${messages.createdAt} >= ${twentyFourHoursAgo}`);
+
+    const total = msgs.length;
+    const delivered = msgs.filter((m) => m.status === 'delivered' || m.status === 'read').length;
+    const failed = msgs.filter((m) => m.status === 'failed' || m.status === 'bounced').length;
+
+    const channels: MessageChannel[] = ['whatsapp', 'sms', 'email'];
+    const channelBreakdown = channels.map((ch) => {
+      const chMsgs = msgs.filter((m) => m.channel === ch);
+      const chDelivered = chMsgs.filter((m) => m.status === 'delivered' || m.status === 'read').length;
+      const chFailed = chMsgs.filter((m) => m.status === 'failed' || m.status === 'bounced').length;
+      return {
+        channel: ch,
+        sent24h: chMsgs.length,
+        delivered24h: chDelivered,
+        failed24h: chFailed,
+        deliveryRate: chMsgs.length > 0 ? Math.round((chDelivered / chMsgs.length) * 1000) / 10 : 100,
+        avgLatencySeconds: 0,
+      };
+    });
+
+    return {
+      totalDispatched24h: total,
+      overallDeliveryRate: total > 0 ? Math.round((delivered / total) * 1000) / 10 : 100,
+      overallBounceRate: total > 0 ? Math.round((failed / total) * 1000) / 10 : 0,
+      medianLatencySeconds: 0,
+      channelBreakdown,
+      topErrorCodes: [],
+    };
+  } catch (err) {
+    console.error('DB query failed for delivery health metrics:', err);
+    return {
+      totalDispatched24h: 0,
+      overallDeliveryRate: 100,
+      overallBounceRate: 0,
+      medianLatencySeconds: 0,
+      channelBreakdown: [
+        { channel: 'whatsapp', sent24h: 0, delivered24h: 0, failed24h: 0, deliveryRate: 100, avgLatencySeconds: 0 },
+        { channel: 'sms', sent24h: 0, delivered24h: 0, failed24h: 0, deliveryRate: 100, avgLatencySeconds: 0 },
+        { channel: 'email', sent24h: 0, delivered24h: 0, failed24h: 0, deliveryRate: 100, avgLatencySeconds: 0 },
+      ],
+      topErrorCodes: [],
+    };
+  }
 }

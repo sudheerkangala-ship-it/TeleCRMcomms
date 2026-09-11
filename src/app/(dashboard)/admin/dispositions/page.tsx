@@ -47,7 +47,14 @@ export default async function AdminDispositionsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800 font-sans">
-                {dispositions.map((disp, index) => (
+                {dispositions.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-8 text-center text-zinc-500">
+                      No dispositions configured yet. Run database seed or add a custom disposition.
+                    </td>
+                  </tr>
+                ) : (
+                  dispositions.map((disp, index) => (
                   <tr
                     key={disp.id}
                     className="hover:bg-zinc-50 dark:hover:bg-zinc-800/40 transition-colors"
@@ -101,7 +108,7 @@ export default async function AdminDispositionsPage() {
                       )}
                     </td>
                   </tr>
-                ))}
+                )))}
               </tbody>
             </table>
           </div>

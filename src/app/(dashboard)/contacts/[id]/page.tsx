@@ -15,6 +15,9 @@ export default async function ContactDetailsPage({
 
   try {
     const contactData = await getContact360(id);
+    if (!contactData || !contactData.contact) {
+      notFound();
+    }
     return (
       <Contact360Client
         data={contactData as any}

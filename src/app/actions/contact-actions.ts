@@ -33,7 +33,6 @@ import {
   ImportExecutionSummary,
 } from '@/lib/ingest/importer';
 import { normalizeIndianPhone, normalizeEmail, normalizeIndianState, normalizeCompanyName } from '@/lib/ingest/normalizer';
-import { generateRealisticContact } from '@/db/seed/seed-900k';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
@@ -193,82 +192,33 @@ export async function getContactsPaginated(params: ContactsQueryParams = {}) {
       .limit(limit)
       .offset(offset);
 
-    if (rows.length > 0) {
-      const [{ count }] = await db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(contacts)
-        .where(and(...conditions));
+    const [{ count }] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(contacts)
+      .where(and(...conditions));
 
-      const sanitizedRows = rows.map((row) => ({
-        ...row,
-        primaryPhone: maskPhoneNumber(row.primaryPhone, currentUser.role),
-      }));
+    const sanitizedRows = rows.map((row) => ({
+      ...row,
+      primaryPhone: maskPhoneNumber(row.primaryPhone, currentUser.role),
+    }));
 
-      return {
-        items: sanitizedRows,
-        totalCount: count,
-        limit,
-        offset,
-        hasMore: offset + limit < count,
-      };
-    }
-  } catch (err) {
-    console.warn('Postgres connection failed in getContactsPaginated, falling back to realistic demo data:', err);
-  }
-
-  // Fallback realistic Indian B2B demo contacts (scale demonstration)
-  const fallbackContacts = Array.from({ length: 30 }, (_, i) => {
-    const raw = generateRealisticContact(i + offset);
     return {
-      id: raw.contactId,
-      contactType: raw.contactType,
-      firstName: raw.firstName,
-      lastName: raw.lastName,
-      designation: i % 3 === 0 ? 'Managing Director' : i % 2 === 0 ? 'Purchase Manager' : 'Head of Procurement',
-      primaryPhone: maskPhoneNumber(raw.phone, currentUser.role),
-      primaryEmail: raw.email,
-      city: raw.city,
-      state: raw.state,
-      ownerId: currentUser.id,
-      lifecycleStage: raw.hasRaisedRfq ? 'opportunity' : 'lead',
-      leadScore: raw.hasRaisedRfq ? 85 : 30,
-      tags: [raw.industry.split(' ')[0], raw.city],
-      isDnd: i % 15 === 0,
-      products: `${raw.industry} consumables & metals`,
-      timeSlot: ['10:00 AM - 11:00 AM', '11:00 AM - 12:00 PM', '02:00 PM - 03:00 PM', '03:00 PM - 04:00 PM'][i % 4],
-      followUpDate: new Date(Date.now() + (i % 3 + 1) * 86400000),
-      lastContactedAt: new Date(Date.now() - (i + 1) * 86400000),
-      nextActionAt: new Date(Date.now() + (i + 1) * 43200000),
-      createdAt: new Date(Date.now() - (i + 5) * 86400000),
-      companyId: raw.companyId,
-      companyName: raw.companyName,
-      companyIndustry: raw.industry,
-      companyGstin: `27AAAC${String(1000 + i)}Q1ZB`,
-      platformRegisteredAs: raw.registeredAs,
-      platformRfqStatus: raw.hasRaisedRfq ? 'rfq_raised' : 'not_raised_rfq',
-      platformHasRfq: raw.hasRaisedRfq,
-      platformRfqCount: raw.rfqCount,
-      platformHasQuoted: (raw.contactType === 'seller' || raw.contactType === 'both') && i % 2 === 0,
-      platformQuoteCount: (raw.contactType === 'seller' || raw.contactType === 'both') && i % 2 === 0 ? (i % 4) + 1 : 0,
-      platformInterestLevel: raw.interestLevel,
-      platformLastConnectedStatus: i % 2 === 0 ? 'Connected' : 'Not Connected',
-      platformLastResponse: i % 3 === 0 ? 'Interested' : i % 3 === 1 ? 'Not Interested' : 'Interested',
-      platformLastRemarks: i % 2 === 0 ? 'Interested in bulk procurement terms.' : 'Ringing no response. Callback scheduled.',
-      platformVerifiedAt: new Date(Date.now() - i * 36000000),
-      platformProductsBuy: `${raw.industry} tooling & raw materials`,
-      platformProductsSell: `Precision components`,
-      ownerFirstName: currentUser.firstName,
-      ownerLastName: currentUser.lastName,
+      items: sanitizedRows,
+      totalCount: count || 0,
+      limit,
+      offset,
+      hasMore: offset + limit < (count || 0),
     };
-  });
-
-  return {
-    items: fallbackContacts,
-    totalCount: 900000,
-    limit,
-    offset,
-    hasMore: true,
-  };
+  } catch (err) {
+    console.error('Postgres connection failed in getContactsPaginated:', err);
+    return {
+      items: [],
+      totalCount: 0,
+      limit,
+      offset,
+      hasMore: false,
+    };
+  }
 }
 
 export type HistoryEventType = 'call' | 'message' | 'internal_change' | 'remark' | 'followup';
@@ -525,192 +475,12 @@ export async function getContact360(contactId: string) {
         timeline: unifiedTimeline,
       };
     }
+
+    return null;
   } catch (err) {
-    console.warn('DB query failed in getContact360, falling back to mock contact 360:', err);
+    console.error('DB query failed in getContact360:', err);
+    return null;
   }
-
-  // Realistic demo fallback for Contact 360 view
-  const demoItem = generateRealisticContact(1);
-  const now = Date.now();
-
-  const demoTimeline: UnifiedHistoryItem[] = [
-    {
-      id: 'demo-rem-2',
-      type: 'remark',
-      timestamp: new Date(now - 3600000 * 2), // 2 hours ago
-      actorName: 'Priya Patel',
-      actorRole: 'Procurement Lead',
-      title: 'Credit & Payment Terms Remark',
-      description: 'Reviewed financial filings. Approved 30-day payment terms for up to ₹25 Lakhs. Fast-track order booking once RFQ is confirmed.',
-      category: 'Terms/Credit',
-    },
-    {
-      id: 'demo-msg-1',
-      type: 'message',
-      timestamp: new Date(now - 3600000 * 4), // 4 hours ago
-      title: 'WHATSAPP Outbound Sent',
-      description: 'Hi Rajesh, sharing the catalog and pricing breakdown for MS Plates (IS 2062 E250). Review here: https://procucev.com/q/4921',
-      status: 'read',
-      channel: 'whatsapp',
-      direction: 'outbound',
-    },
-    {
-      id: 'demo-call-1',
-      type: 'call',
-      timestamp: new Date(now - 3600000 * 6), // 6 hours ago
-      actorName: currentUser.firstName ? `${currentUser.firstName} ${currentUser.lastName}` : 'Rahul Verma',
-      title: 'Outbound Call (Connected)',
-      description: 'Connected with Rajesh (GM Procurement). Discussed RFQ #4921 for 50MT MS plates. Asked to schedule platform demo tomorrow.',
-      status: 'connected',
-      channel: 'call',
-      direction: 'outbound',
-      durationSeconds: 245,
-      category: 'Interested',
-      notes: 'Decision maker open to exploring competitive quotes for raw material bulk procurements.',
-    },
-    {
-      id: 'demo-rem-1',
-      type: 'remark',
-      timestamp: new Date(now - 3600000 * 7), // 7 hours ago
-      actorName: 'Rahul Verma',
-      actorRole: 'telecaller',
-      title: 'Telecaller Notes & Intel',
-      description: 'Client currently procures through regional distributors with 12-day turnaround. Looking for supplier direct pricing and certified test certificates.',
-      category: 'Procurement Intel',
-    },
-    {
-      id: 'demo-change-1',
-      type: 'internal_change',
-      timestamp: new Date(now - 86400000 * 1), // 1 day ago
-      actorName: 'Priya Patel',
-      actorRole: 'manager',
-      title: 'Marketplace Intel Verified',
-      beforeData: { registeredAs: 'none', rfqStatus: 'not_raised_rfq', interestLevel: 'warm' },
-      afterData: { registeredAs: 'buyer', rfqStatus: 'rfq_raised', rfqCount: 4, interestLevel: 'hot' },
-      metadata: { action: 'status_verified', source: 'telecaller_grid' },
-    },
-    {
-      id: 'demo-msg-2',
-      type: 'message',
-      timestamp: new Date(now - 86400000 * 2), // 2 days ago
-      title: 'SMS Outbound Sent',
-      description: 'Dear Rajesh, your inquiry on Procucev has 3 verified suppliers ready. Visit procucev.com to view bids.',
-      status: 'delivered',
-      channel: 'sms',
-      direction: 'outbound',
-    },
-    {
-      id: 'demo-change-2',
-      type: 'internal_change',
-      timestamp: new Date(now - 86400000 * 3), // 3 days ago
-      actorName: 'System Admin',
-      actorRole: 'admin',
-      title: 'Owner Reassigned',
-      beforeData: { ownerId: 'unassigned' },
-      afterData: { ownerId: currentUser.id, ownerName: `${currentUser.firstName} ${currentUser.lastName}` },
-      metadata: { action: 'assign', source: 'ui' },
-    },
-    {
-      id: 'demo-fu-1',
-      type: 'followup',
-      timestamp: new Date(now + 86400000), // tomorrow
-      actorName: currentUser.firstName ? `${currentUser.firstName} ${currentUser.lastName}` : 'Rahul Verma',
-      title: 'Follow-up: Product Demo & Quote Discussion',
-      description: 'Connect with purchase team for live platform walkthrough and RFQ quote finalization.',
-      status: 'pending',
-      channel: 'call',
-    },
-  ];
-
-  return {
-    contact: {
-      id: contactId,
-      contactType: 'buyer' as const,
-      firstName: demoItem.firstName,
-      lastName: demoItem.lastName,
-      salutation: 'Mr.',
-      designation: 'Senior General Manager - Procurement',
-      primaryPhone: maskPhoneNumber(demoItem.phone, currentUser.role),
-      primaryEmail: demoItem.email,
-      whatsappNumber: demoItem.phone,
-      city: demoItem.city,
-      state: demoItem.state,
-      country: 'India',
-      pincode: demoItem.pincode,
-      lifecycleStage: 'opportunity',
-      leadScore: 85,
-      tags: ['Heavy Machinery', 'Hot Lead', 'Pune Cluster'],
-      isDnd: false,
-      lastContactedAt: new Date(now - 86400000),
-      nextActionAt: new Date(now + 86400000),
-      createdAt: new Date(now - 7 * 86400000),
-    },
-    company: {
-      id: demoItem.companyId,
-      name: demoItem.companyName,
-      gstin: '27AAACT2727Q1ZB',
-      industry: demoItem.industry,
-      annualTurnoverBand: '₹50 Cr - ₹100 Cr',
-      employeeBand: '250-500',
-      city: demoItem.city,
-      state: demoItem.state,
-      website: 'https://www.procucev-demo.in',
-    },
-    platform: {
-      registeredAs: 'buyer' as const,
-      hasRaisedRfq: true,
-      rfqCount: 4,
-      hasQuoted: true,
-      quoteCount: 2,
-      interestLevel: 'hot' as const,
-      blockerReason: 'Pricing terms verification',
-      blockerReasonDetail: 'Comparing payment terms with legacy distributors',
-      productsTheyBuy: 'Mild steel plates (IS 2062 E250), CNC turned forged flanges, fasteners',
-      productsTheySell: 'Industrial hydraulic power packs & gearboxes',
-      lastRemarks: 'Spoke with Rajesh. Discussed RFQ #4921 for 50MT MS plates. Asked to schedule demo tomorrow 10am.',
-      verifiedAt: new Date(now - 3600000),
-    },
-    owner: {
-      id: currentUser.id,
-      firstName: currentUser.firstName,
-      lastName: currentUser.lastName,
-      email: currentUser.email,
-      phone: currentUser.phone || '+91 98200 11223',
-    },
-    recentCalls: [
-      {
-        id: 'call-demo-1',
-        direction: 'outbound',
-        status: 'connected',
-        durationSeconds: 245,
-        notes: 'Spoke with Rajesh. Discussed RFQ #4921 for 50MT MS plates. Asked to schedule demo tomorrow 10am.',
-        createdAt: new Date(now - 3600000 * 6),
-      },
-    ],
-    messages: [
-      {
-        id: 'demo-msg-1',
-        channel: 'whatsapp',
-        direction: 'outbound',
-        bodyRendered: 'Hi Rajesh, sharing the catalog and pricing breakdown for MS Plates (IS 2062 E250).',
-        status: 'read',
-        toAddress: demoItem.phone,
-        createdAt: new Date(now - 3600000 * 4),
-      },
-    ],
-    followUps: [
-      {
-        id: 'fu-demo-1',
-        dueAt: new Date(now + 86400000),
-        channel: 'call',
-        purpose: 'Product Demo & Quote Discussion',
-        status: 'pending',
-        notes: 'Connect with purchase team for live platform walkthrough.',
-      },
-    ],
-    activityLogs: [],
-    timeline: demoTimeline,
-  };
 }
 
 export async function addContactRemarkAction(params: {
@@ -757,23 +527,27 @@ export async function addContactRemarkAction(params: {
 
     revalidatePath(`/contacts/${contactId}`);
     revalidatePath('/contacts');
-  } catch (err) {
-    console.warn('DB update in addContactRemarkAction failed (mock fallback active):', err);
-  }
 
-  return {
-    success: true,
-    item: {
-      id: `remark-${Date.now()}`,
-      type: 'remark' as const,
-      timestamp: new Date(),
-      actorName: authorName,
-      actorRole: currentUser.role,
-      title: `${category} Remark`,
-      description: remark.trim(),
-      category,
-    },
-  };
+    return {
+      success: true,
+      item: {
+        id: `remark-${Date.now()}`,
+        type: 'remark' as const,
+        timestamp: new Date(),
+        actorName: authorName,
+        actorRole: currentUser.role,
+        title: `${category} Remark`,
+        description: remark.trim(),
+        category,
+      },
+    };
+  } catch (err) {
+    console.error('DB update in addContactRemarkAction failed:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Failed to add remark',
+    };
+  }
 }
 
 export async function updatePlatformStatusAction(params: {
@@ -905,13 +679,14 @@ export async function updateContactMarketplaceIntelAction(params: {
       afterData: params,
       source: 'ui',
     });
-  } catch (err) {
-    console.warn('DB update in updateContactMarketplaceIntelAction encountered an error (or mock DB active):', err);
-  }
 
-  revalidatePath('/contacts');
-  revalidatePath(`/contacts/${contactId}`);
-  return { success: true };
+    revalidatePath('/contacts');
+    revalidatePath(`/contacts/${contactId}`);
+    return { success: true };
+  } catch (err) {
+    console.error('DB update in updateContactMarketplaceIntelAction failed:', err);
+    return { success: false, error: err instanceof Error ? err.message : 'Failed to update marketplace intel' };
+  }
 }
 
 export async function createSingleContactAction(data: {

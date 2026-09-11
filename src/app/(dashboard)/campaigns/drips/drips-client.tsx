@@ -61,7 +61,20 @@ export function DripsClient({ initialSequences }: DripsClientProps) {
       </div>
 
       {/* Two Column Layout: Sequence List (4 cols) & Visual Timeline (8 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {sequences.length === 0 || !activeSequence ? (
+        <Card className="border-zinc-200 dark:border-zinc-800 shadow-sm p-12 text-center">
+          <CardContent className="space-y-3">
+            <GitBranch className="h-10 w-10 text-zinc-300 dark:text-zinc-600 mx-auto" />
+            <h3 className="text-sm font-bold text-zinc-800 dark:text-zinc-200">
+              No Drip Sequences Configured
+            </h3>
+            <p className="text-xs text-zinc-500 max-w-md mx-auto">
+              Multi-touch sequential workflows with automated fallback communication across Voice, WhatsApp, SMS, and Email will appear here.
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Sequence List */}
         <div className="lg:col-span-4 space-y-3">
           <div className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 uppercase tracking-wider font-mono">
@@ -183,6 +196,7 @@ export function DripsClient({ initialSequences }: DripsClientProps) {
           </Card>
         </div>
       </div>
+      )}
     </div>
   );
 }

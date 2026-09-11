@@ -109,10 +109,10 @@ export function CallingConsoleClient({
   const [isSubmitting, startTransition] = useTransition();
 
   // Session stats
-  const [sessionDials, setSessionDials] = useState(14);
-  const [sessionConnects, setSessionConnects] = useState(9);
-  const [sessionPositive, setSessionPositive] = useState(5);
-  const [totalTalkSeconds, setTotalTalkSeconds] = useState(1240);
+  const [sessionDials, setSessionDials] = useState(0);
+  const [sessionConnects, setSessionConnects] = useState(0);
+  const [sessionPositive, setSessionPositive] = useState(0);
+  const [totalTalkSeconds, setTotalTalkSeconds] = useState(0);
 
   // Sync state whenever current contact changes
   useEffect(() => {
@@ -260,7 +260,7 @@ export function CallingConsoleClient({
 
       await logCallAction({
         contactId: currentContact.id,
-        dispositionId: targetDisp ? targetDisp.id : 'disp-1',
+        dispositionId: targetDisp ? targetDisp.id : undefined,
         durationSeconds: timerSeconds + 4,
         talkTimeSeconds: isConnected ? timerSeconds : 0,
         status: isConnected ? 'connected' : 'no-answer',
@@ -382,7 +382,23 @@ export function CallingConsoleClient({
       </div>
 
       {/* MAIN CALLING WORKSTATION */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      {!currentContact ? (
+        <div className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#0c121e] p-12 text-center shadow-sm">
+          <PhoneCall className="w-10 h-10 text-zinc-300 dark:text-zinc-600 mx-auto mb-3" />
+          <h3 className="text-base font-bold text-zinc-800 dark:text-zinc-200 mb-1">
+            No Contacts in Calling Queue
+          </h3>
+          <p className="text-xs text-zinc-500 max-w-sm mx-auto mb-4">
+            All contacts for this time slot have been reached or no contacts are assigned to your queue yet.
+          </p>
+          <Link href="/contacts">
+            <Button size="sm" variant="outline" className="text-xs">
+              View All Contacts
+            </Button>
+          </Link>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* LEFT PANEL (4 Cols): Prospect 360 & Procurement Intel */}
         <div className="lg:col-span-4 space-y-3">
           <Card>
@@ -867,6 +883,7 @@ export function CallingConsoleClient({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }
