@@ -95,8 +95,8 @@ export function TeamFormModal({ users }: TeamFormModalProps) {
                   className="w-full px-2.5 py-1.5 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 focus:ring-1 focus:ring-blue-500 outline-none"
                 >
                   <option value="general">General Calling Squad</option>
-                  <option value="buyers">Buyer Acquisition (Reshma's Team)</option>
-                  <option value="sellers">Seller Quotations & Active Buyers (Govardhan's Team)</option>
+                  <option value="buyers">Buyer Acquisition (Reshma&apos;s Team)</option>
+                  <option value="sellers">Seller Quotations & Active Buyers (Govardhan&apos;s Team)</option>
                   <option value="interns">Intern Team (Subscription Upsell)</option>
                 </select>
                 <span className="text-[11px] text-zinc-400 mt-1 block">

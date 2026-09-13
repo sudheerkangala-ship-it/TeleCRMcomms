@@ -2,12 +2,12 @@
 
 import { db } from '@/db';
 import { users, teams, activityLog, contacts, systemSettings, suppressionList } from '@/db/schema';
-import { eq, desc, sql } from 'drizzle-orm';
+import { eq, desc, sql, and, ne } from 'drizzle-orm';
 import { requireRole } from '@/lib/auth/session';
 import { logActivity } from '@/lib/audit/logger';
 import { hashPassword } from '@/lib/auth/password';
 import { revalidatePath } from 'next/cache';
-import { CreateUserSchema, UpdateUserSchema, CreateTeamSchema } from '@/lib/validations/user';
+import { CreateUserSchema, UpdateUserSchema, CreateTeamSchema, UpdateTeamSchema } from '@/lib/validations/user';
 
 export async function getUsersList() {
   await requireRole(['admin', 'manager', 'team_lead']);
@@ -349,6 +349,247 @@ export async function createTeam(data: unknown) {
     return { success: false, error: message };
   }
 }
+
+export async function updateTeam(data: unknown) {
+  const currentUser = await requireRole(['admin', 'manager']);
+  const parsed = UpdateTeamSchema.safeParse(data);
+
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0].message };
+  }
+
+  const { id, name, leadId, description, teamType = 'general' } = parsed.data;
+
+  const [existingTeam] = await db
+    .select()
+    .from(teams)
+    .where(eq(teams.id, id))
+    .limit(1);
+
+  if (!existingTeam) {
+    return { success: false, error: 'Team not found' };
+  }
+
+  try {
+    await db
+      .update(teams)
+      .set({
+        name,
+        teamType,
+        leadId: leadId || null,
+        description: description || null,
+        updatedAt: new Date(),
+      })
+      .where(eq(teams.id, id));
+
+    await logActivity({
+      actorId: currentUser.id,
+      actorRole: currentUser.role,
+      entityType: 'team',
+      entityId: id,
+      action: 'update',
+      beforeData: {
+        name: existingTeam.name,
+        teamType: existingTeam.teamType,
+        leadId: existingTeam.leadId,
+        description: existingTeam.description,
+      },
+      afterData: {
+        name,
+        teamType,
+        leadId: leadId || null,
+        description: description || null,
+      },
+      source: 'ui',
+    });
+
+    revalidatePath('/admin/teams');
+    revalidatePath('/admin/users');
+    return { success: true };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to update team';
+    return { success: false, error: message };
+  }
+}
+
+export async function deleteTeam(teamId: string) {
+  const currentUser = await requireRole(['admin', 'manager']);
+
+  if (!teamId || typeof teamId !== 'string') {
+    return { success: false, error: 'Invalid team ID' };
+  }
+
+  const [existingTeam] = await db
+    .select()
+    .from(teams)
+    .where(eq(teams.id, teamId))
+    .limit(1);
+
+  if (!existingTeam) {
+    return { success: false, error: 'Team not found or already deleted' };
+  }
+
+  // Guard core routing categories: ensure lead routing is never broken
+  if (existingTeam.teamType !== 'general') {
+    const otherTeamsOfSameType = await db
+      .select({ id: teams.id })
+      .from(teams)
+      .where(and(eq(teams.teamType, existingTeam.teamType), ne(teams.id, teamId)))
+      .limit(1);
+
+    if (otherTeamsOfSameType.length === 0) {
+      return {
+        success: false,
+        error: `Cannot delete the only remaining squad configured for '${existingTeam.teamType}' lead routing. Please configure another '${existingTeam.teamType}' squad or change this squad's routing category first.`,
+      };
+    }
+  }
+
+  try {
+    // 1. Safely unassign all members assigned to this team
+    await db
+      .update(users)
+      .set({ teamId: null, updatedAt: new Date() })
+      .where(eq(users.teamId, teamId));
+
+    // 2. Delete team
+    await db.delete(teams).where(eq(teams.id, teamId));
+
+    // 3. Log activity
+    await logActivity({
+      actorId: currentUser.id,
+      actorRole: currentUser.role,
+      entityType: 'team',
+      entityId: teamId,
+      action: 'delete',
+      beforeData: {
+        name: existingTeam.name,
+        teamType: existingTeam.teamType,
+        leadId: existingTeam.leadId,
+        description: existingTeam.description,
+      },
+      source: 'ui',
+    });
+
+    revalidatePath('/admin/teams');
+    revalidatePath('/admin/users');
+    return { success: true };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to delete team';
+    return { success: false, error: message };
+  }
+}
+
+export async function assignUserToTeam(teamId: string, userId: string) {
+  const currentUser = await requireRole(['admin', 'manager']);
+
+  if (!teamId || !userId) {
+    return { success: false, error: 'Missing team or user ID' };
+  }
+
+  try {
+    await db
+      .update(users)
+      .set({ teamId, updatedAt: new Date() })
+      .where(eq(users.id, userId));
+
+    await logActivity({
+      actorId: currentUser.id,
+      actorRole: currentUser.role,
+      entityType: 'user',
+      entityId: userId,
+      action: 'update',
+      afterData: { teamId },
+      source: 'ui',
+    });
+
+    revalidatePath('/admin/teams');
+    revalidatePath('/admin/users');
+    return { success: true };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to assign user to team';
+    return { success: false, error: message };
+  }
+}
+
+export async function removeUserFromTeam(userId: string) {
+  const currentUser = await requireRole(['admin', 'manager']);
+
+  if (!userId) {
+    return { success: false, error: 'Missing user ID' };
+  }
+
+  try {
+    // Unassign if user is team lead of any team
+    await db.update(teams).set({ leadId: null }).where(eq(teams.leadId, userId));
+
+    await db
+      .update(users)
+      .set({ teamId: null, updatedAt: new Date() })
+      .where(eq(users.id, userId));
+
+    await logActivity({
+      actorId: currentUser.id,
+      actorRole: currentUser.role,
+      entityType: 'user',
+      entityId: userId,
+      action: 'update',
+      afterData: { teamId: null },
+      source: 'ui',
+    });
+
+    revalidatePath('/admin/teams');
+    revalidatePath('/admin/users');
+    return { success: true };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to remove user from team';
+    return { success: false, error: message };
+  }
+}
+
+export async function updateUserTeamSettings(
+  userId: string,
+  settings: { roundRobinEnabled?: boolean; subQueue?: string | null }
+) {
+  const currentUser = await requireRole(['admin', 'manager', 'team_lead']);
+
+  if (!userId) {
+    return { success: false, error: 'Missing user ID' };
+  }
+
+  try {
+    const updateData: Record<string, unknown> = {
+      updatedAt: new Date(),
+    };
+
+    if (settings.roundRobinEnabled !== undefined) {
+      updateData.roundRobinEnabled = settings.roundRobinEnabled;
+    }
+    if (settings.subQueue !== undefined) {
+      updateData.subQueue = settings.subQueue || null;
+    }
+
+    await db.update(users).set(updateData).where(eq(users.id, userId));
+
+    await logActivity({
+      actorId: currentUser.id,
+      actorRole: currentUser.role,
+      entityType: 'user',
+      entityId: userId,
+      action: 'update',
+      afterData: settings,
+      source: 'ui',
+    });
+
+    revalidatePath('/admin/teams');
+    revalidatePath('/admin/users');
+    return { success: true };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to update user team settings';
+    return { success: false, error: message };
+  }
+}
+
 
 export async function getActivityLogs(limit = 50) {
   await requireRole(['admin', 'manager']);

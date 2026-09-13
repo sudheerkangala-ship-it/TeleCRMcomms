@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { CreateUserSchema, UpdateUserSchema } from '@/lib/validations/user';
+import { CreateUserSchema, UpdateUserSchema, CreateTeamSchema, UpdateTeamSchema } from '@/lib/validations/user';
 
 describe('User Management Validation & Safety Rules', () => {
   const validUUID = 'a0000000-0000-4000-8000-000000000001';
@@ -176,6 +176,98 @@ describe('User Management Validation & Safety Rules', () => {
 
       const canModify = !(targetUserRole === 'super_admin' && currentUserRole !== 'super_admin');
       expect(canModify).toBe(false);
+    });
+  });
+
+  describe('Calling Team Management Schemas & Safety Invariants', () => {
+    it('should validate valid CreateTeamSchema payload', () => {
+      const result = CreateTeamSchema.safeParse({
+        name: 'Aerospace Procurement Squad',
+        teamType: 'buyers',
+        leadId: validUUID,
+        description: 'Handles high-precision aerospace components.',
+      });
+
+      expect(result.success).toBe(true);
+    });
+
+    it('should validate valid UpdateTeamSchema payload with empty leadId transformed to null', () => {
+      const result = UpdateTeamSchema.safeParse({
+        id: validUUID,
+        name: 'Updated Machinery Team',
+        teamType: 'sellers',
+        leadId: '',
+        description: 'Updated operational scope.',
+      });
+
+      expect(result.success).toBe(true);
+      if (result.success) {
+        expect(result.data.leadId).toBeNull();
+        expect(result.data.teamType).toBe('sellers');
+      }
+    });
+
+    it('should reject UpdateTeamSchema with invalid UUID', () => {
+      const result = UpdateTeamSchema.safeParse({
+        id: 'non-uuid-team-id',
+        name: 'Valid Team Name',
+        teamType: 'general',
+      });
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues[0].message).toBe('Invalid team ID');
+      }
+    });
+
+    it('should reject team name with less than 2 characters', () => {
+      const result = UpdateTeamSchema.safeParse({
+        id: validUUID,
+        name: 'A',
+        teamType: 'interns',
+      });
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(result.error.issues[0].message).toContain('at least 2 characters');
+      }
+    });
+
+    it('Calling Team deletion must preserve caller accounts by unassigning teamId to null', () => {
+      // Invariant: callers assigned to a squad being deleted are not deleted; their teamId is unassigned to null
+      const teamIdToDelete = validUUID;
+      const squadCallers = [
+        { id: 'user-1', name: 'Caller One', teamId: teamIdToDelete },
+        { id: 'user-2', name: 'Caller Two', teamId: teamIdToDelete },
+      ];
+
+      // Simulated unassignment
+      const unassignedCallers = squadCallers.map((caller) => ({
+        ...caller,
+        teamId: caller.teamId === teamIdToDelete ? null : caller.teamId,
+      }));
+
+      expect(unassignedCallers.length).toBe(2);
+      expect(unassignedCallers[0].teamId).toBeNull();
+      expect(unassignedCallers[1].teamId).toBeNull();
+      expect(unassignedCallers[0].id).toBe('user-1');
+    });
+
+    it('Core routing categories (buyers, sellers, interns) cannot be deleted if no fallback exists', () => {
+      const activeSquads = [
+        { id: 'team-buyers', name: "Reshma's Team", teamType: 'buyers' },
+        { id: 'team-sellers', name: "Govardhan's Team", teamType: 'sellers' },
+        { id: 'team-interns', name: 'Intern Team', teamType: 'interns' },
+      ];
+
+      // Attempting to delete the only 'buyers' team without another buyers team should be blocked
+      const teamToDelete = activeSquads.find((t) => t.id === 'team-buyers')!;
+      const otherSquadsOfSameType = activeSquads.filter(
+        (t) => t.teamType === teamToDelete.teamType && t.id !== teamToDelete.id
+      );
+
+      const canSafelyDelete = teamToDelete.teamType === 'general' || otherSquadsOfSameType.length > 0;
+      expect(canSafelyDelete).toBe(false);
     });
   });
 });

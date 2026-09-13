@@ -60,3 +60,17 @@ export const CreateTeamSchema = z.object({
   teamType: z.enum(['buyers', 'sellers', 'interns', 'general']).default('general').optional(),
   description: z.string().optional().nullable(),
 });
+
+export const UpdateTeamSchema = z.object({
+  id: z.string().uuid('Invalid team ID'),
+  name: z.string().min(2, 'Team name must be at least 2 characters'),
+  leadId: z
+    .string()
+    .uuid()
+    .optional()
+    .nullable()
+    .or(z.literal(''))
+    .transform((v) => (v === '' ? null : v)),
+  teamType: z.enum(['buyers', 'sellers', 'interns', 'general']).default('general').optional(),
+  description: z.string().optional().nullable(),
+});
