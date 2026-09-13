@@ -15,8 +15,10 @@ interface UserRowActionsProps {
     teamId: string | null;
     phone: string | null;
     isActive: boolean;
+    roundRobinEnabled?: boolean;
+    subQueue?: string | null;
   };
-  teams: Array<{ id: string; name: string }>;
+  teams: Array<{ id: string; name: string; teamType?: string }>;
   currentUserId: string;
   isCurrentUserSuperAdmin: boolean;
 }
@@ -41,6 +43,11 @@ export function UserRowActions({
   const [phone, setPhone] = useState(user.phone || '');
   const [isActive, setIsActive] = useState(user.isActive);
   const [password, setPassword] = useState('');
+  const [roundRobinEnabled, setRoundRobinEnabled] = useState(user.roundRobinEnabled ?? true);
+  const [subQueue, setSubQueue] = useState(user.subQueue || '');
+
+  const selectedTeam = teams.find((t) => t.id === teamId);
+  const isInternTeam = selectedTeam?.teamType === 'interns' || /intern/i.test(selectedTeam?.name || '');
 
   const isSelf = currentUserId === user.id;
   const isRootAdmin = user.email.toLowerCase() === 'sudheer.kangala@procucev.com';
@@ -59,6 +66,8 @@ export function UserRowActions({
     setPhone(user.phone || '');
     setIsActive(user.isActive);
     setPassword('');
+    setRoundRobinEnabled(user.roundRobinEnabled ?? true);
+    setSubQueue(user.subQueue || '');
     setIsEditOpen(true);
   };
 
@@ -82,6 +91,8 @@ export function UserRowActions({
         phone: phone || null,
         isActive,
         password: password.trim() || undefined,
+        roundRobinEnabled,
+        subQueue: isInternTeam ? subQueue || null : null,
       });
 
       if (res.success) {
@@ -242,6 +253,53 @@ export function UserRowActions({
                     ))}
                   </select>
                 </div>
+              </div>
+
+              {/* Intern Sub-Queue Selector (Displayed only when Intern Team is selected) */}
+              {isInternTeam && (
+                <div className="p-2.5 rounded bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/50">
+                  <label className="block text-blue-900 dark:text-blue-300 font-semibold mb-1">
+                    Intern Squad / Sub-Queue *
+                  </label>
+                  <select
+                    value={subQueue}
+                    onChange={(e) => setSubQueue(e.target.value)}
+                    required
+                    className="w-full px-2.5 py-1.5 rounded border border-blue-200 dark:border-blue-800 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 focus:ring-1 focus:ring-blue-500 outline-none"
+                  >
+                    <option value="">Select an intern sub-queue...</option>
+                    <option value="subteam_1_registered_sellers">
+                      Sub-team 1: Registered Sellers (₹7,500 Subscriptions)
+                    </option>
+                    <option value="subteam_2_cold_db_sellers">
+                      Sub-team 2: Cold DB Sellers (Register & Subscriptions)
+                    </option>
+                    <option value="subteam_3_self_sourced_sellers">
+                      Sub-team 3: Self-Sourced Leads (Direct Intern Ownership)
+                    </option>
+                  </select>
+                  <span className="text-[11px] text-blue-600 dark:text-blue-400 mt-1 block">
+                    Defines the specific lead pool this intern will receive and work on.
+                  </span>
+                </div>
+              )}
+
+              {/* Round-Robin Assignment Toggle */}
+              <div className="flex items-center justify-between p-2.5 rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/40">
+                <div>
+                  <label className="block font-medium text-zinc-900 dark:text-zinc-100 cursor-pointer">
+                    Round-Robin Lead Assignment
+                  </label>
+                  <span className="text-[11px] text-zinc-500 block">
+                    Automatically distribute new pool leads to this member.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={roundRobinEnabled}
+                  onChange={(e) => setRoundRobinEnabled(e.target.checked)}
+                  className="w-4 h-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                />
               </div>
 
               <div>

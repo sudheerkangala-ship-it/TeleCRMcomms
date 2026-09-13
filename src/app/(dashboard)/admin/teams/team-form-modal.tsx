@@ -22,6 +22,7 @@ export function TeamFormModal({ users }: TeamFormModalProps) {
     const formData = new FormData(e.currentTarget);
     const data = {
       name: formData.get('name') as string,
+      teamType: (formData.get('teamType') as string) || 'general',
       leadId: (formData.get('leadId') as string) || null,
       description: (formData.get('description') as string) || null,
     };
@@ -82,6 +83,25 @@ export function TeamFormModal({ users }: TeamFormModalProps) {
                   placeholder="e.g. South India Heavy Machinery Squad"
                   className="w-full px-3 py-1.5 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 focus:ring-1 focus:ring-blue-500 outline-none"
                 />
+              </div>
+
+              <div>
+                <label className="block text-zinc-700 dark:text-zinc-300 font-medium mb-1">
+                  Team Category / Type *
+                </label>
+                <select
+                  name="teamType"
+                  defaultValue="general"
+                  className="w-full px-2.5 py-1.5 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 focus:ring-1 focus:ring-blue-500 outline-none"
+                >
+                  <option value="general">General Calling Squad</option>
+                  <option value="buyers">Buyer Acquisition (Reshma's Team)</option>
+                  <option value="sellers">Seller Quotations & Active Buyers (Govardhan's Team)</option>
+                  <option value="interns">Intern Team (Subscription Upsell)</option>
+                </select>
+                <span className="text-[11px] text-zinc-400 mt-1 block">
+                  Determines automated routing for buyer RFQs, seller quotas, and intern queues.
+                </span>
               </div>
 
               <div>

@@ -52,8 +52,14 @@ export function DeliveryHealthClient({ metrics }: DeliveryHealthClientProps) {
             <div className="text-2xl font-bold font-mono text-zinc-900 dark:text-zinc-50 mt-2">
               {metrics.totalDispatched24h.toLocaleString()}
             </div>
-            <div className="text-[11px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-1">
-              <span>+12.4% vs yesterday</span>
+            <div className="text-[11px] text-zinc-500 flex items-center gap-1 mt-1 font-mono">
+              {metrics.dayOverDayChangePct !== undefined && metrics.dayOverDayChangePct !== null ? (
+                <span className={metrics.dayOverDayChangePct >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}>
+                  {metrics.dayOverDayChangePct >= 0 ? `+${metrics.dayOverDayChangePct}%` : `${metrics.dayOverDayChangePct}%`} vs prev 24h
+                </span>
+              ) : (
+                <span>Rolling 24-hour window</span>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -181,34 +187,50 @@ export function DeliveryHealthClient({ metrics }: DeliveryHealthClientProps) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
-                {metrics.topErrorCodes.map((err) => (
-                  <tr key={err.code} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30">
-                    <td className="py-3 px-4 font-mono font-bold text-red-600 dark:text-red-400">
-                      {err.code}
-                    </td>
-                    <td className="py-3 px-4 text-zinc-700 dark:text-zinc-300">
-                      {err.description}
-                    </td>
-                    <td className="py-3 px-4 font-mono font-semibold text-zinc-900 dark:text-zinc-100">
-                      {err.count}
-                    </td>
-                    <td className="py-3 px-4 text-zinc-500 text-[11px]">
-                      {err.code === 'DND_ACTIVE' ? (
-                        <span className="text-amber-600 dark:text-amber-400">
-                          Auto-added to DND Suppression Registry
+                {metrics.topErrorCodes.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-8 text-center text-zinc-500">
+                      <div className="flex flex-col items-center justify-center gap-1.5">
+                        <CheckCircle2 className="h-5 w-5 text-emerald-500" />
+                        <span className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                          0 carrier rejection incidents in the past 24 hours
                         </span>
-                      ) : err.code === 'ABSENT_SUBSCRIBER' ? (
-                        <span>Queue retry scheduled with exponential backoff</span>
-                      ) : err.code === 'INVALID_HEADER' ? (
-                        <span className="text-red-600 dark:text-red-400 font-medium">
-                          Alert Team Lead to verify DLT template registration
+                        <span className="text-[11px] text-zinc-400">
+                          All telecom gateways and webhook delivery pipelines are operating normally.
                         </span>
-                      ) : (
-                        <span>Marked for manual caller verification</span>
-                      )}
+                      </div>
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  metrics.topErrorCodes.map((err) => (
+                    <tr key={err.code} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30">
+                      <td className="py-3 px-4 font-mono font-bold text-red-600 dark:text-red-400">
+                        {err.code}
+                      </td>
+                      <td className="py-3 px-4 text-zinc-700 dark:text-zinc-300">
+                        {err.description}
+                      </td>
+                      <td className="py-3 px-4 font-mono font-semibold text-zinc-900 dark:text-zinc-100">
+                        {err.count}
+                      </td>
+                      <td className="py-3 px-4 text-zinc-500 text-[11px]">
+                        {err.code === 'DND_ACTIVE' ? (
+                          <span className="text-amber-600 dark:text-amber-400">
+                            Auto-added to DND Suppression Registry
+                          </span>
+                        ) : err.code === 'ABSENT_SUBSCRIBER' ? (
+                          <span>Queue retry scheduled with exponential backoff</span>
+                        ) : err.code === 'INVALID_HEADER' ? (
+                          <span className="text-red-600 dark:text-red-400 font-medium">
+                            Alert Team Lead to verify DLT template registration
+                          </span>
+                        ) : (
+                          <span>Marked for manual caller verification</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>

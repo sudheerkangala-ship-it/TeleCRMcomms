@@ -132,23 +132,35 @@ export function DbHealthClient({ report }: DbHealthClientProps) {
             </div>
           </CardHeader>
           <CardContent className="p-4 space-y-3">
-            {stateDistribution.map((st) => (
-              <div key={st.state} className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="font-semibold text-zinc-800 dark:text-zinc-200">{st.state}</span>
-                  <div className="space-x-2 text-zinc-500">
-                    <span>{st.count.toLocaleString()}</span>
-                    <span className="font-bold text-zinc-700 dark:text-zinc-300">({st.percentage}%)</span>
+            {stateDistribution.length === 0 ? (
+              <div className="py-8 text-center text-zinc-500">
+                <MapPin className="h-6 w-6 text-zinc-400 mx-auto mb-1.5" />
+                <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  No state location data recorded yet
+                </p>
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  Import contacts with city and state values to populate geographic coverage.
+                </p>
+              </div>
+            ) : (
+              stateDistribution.map((st) => (
+                <div key={st.state} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <span className="font-semibold text-zinc-800 dark:text-zinc-200">{st.state}</span>
+                    <div className="space-x-2 text-zinc-500">
+                      <span>{st.count.toLocaleString()}</span>
+                      <span className="font-bold text-zinc-700 dark:text-zinc-300">({st.percentage}%)</span>
+                    </div>
+                  </div>
+                  <div className="w-full bg-zinc-100 dark:bg-zinc-800 h-2 rounded-full overflow-hidden">
+                    <div
+                      className="bg-primary h-full rounded-full"
+                      style={{ width: `${Math.min(100, Math.max(5, st.percentage))}%` }}
+                    />
                   </div>
                 </div>
-                <div className="w-full bg-zinc-100 dark:bg-zinc-800 h-2 rounded-full overflow-hidden">
-                  <div
-                    className="bg-primary h-full rounded-full"
-                    style={{ width: `${st.percentage * 3.2}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </CardContent>
         </Card>
 
@@ -164,23 +176,35 @@ export function DbHealthClient({ report }: DbHealthClientProps) {
             </div>
           </CardHeader>
           <CardContent className="p-4 space-y-3">
-            {industryDistribution.map((ind) => (
-              <div key={ind.industry} className="space-y-1">
-                <div className="flex items-center justify-between text-xs font-mono">
-                  <span className="font-semibold text-zinc-800 dark:text-zinc-200">{ind.industry}</span>
-                  <div className="space-x-2 text-zinc-500">
-                    <span>{ind.count.toLocaleString()}</span>
-                    <span className="font-bold text-zinc-700 dark:text-zinc-300">({ind.percentage}%)</span>
+            {industryDistribution.length === 0 ? (
+              <div className="py-8 text-center text-zinc-500">
+                <Layers className="h-6 w-6 text-zinc-400 mx-auto mb-1.5" />
+                <p className="text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                  No company industry sectors recorded yet
+                </p>
+                <p className="text-[11px] text-zinc-400 mt-0.5">
+                  Associated companies will show sector concentration across steel, chemicals, and plastics here.
+                </p>
+              </div>
+            ) : (
+              industryDistribution.map((ind) => (
+                <div key={ind.industry} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs font-mono">
+                    <span className="font-semibold text-zinc-800 dark:text-zinc-200">{ind.industry}</span>
+                    <div className="space-x-2 text-zinc-500">
+                      <span>{ind.count.toLocaleString()}</span>
+                      <span className="font-bold text-zinc-700 dark:text-zinc-300">({ind.percentage}%)</span>
+                    </div>
+                  </div>
+                  <div className="w-full bg-zinc-100 dark:bg-zinc-800 h-2 rounded-full overflow-hidden">
+                    <div
+                      className="bg-indigo-500 h-full rounded-full"
+                      style={{ width: `${Math.min(100, Math.max(5, ind.percentage))}%` }}
+                    />
                   </div>
                 </div>
-                <div className="w-full bg-zinc-100 dark:bg-zinc-800 h-2 rounded-full overflow-hidden">
-                  <div
-                    className="bg-indigo-500 h-full rounded-full"
-                    style={{ width: `${ind.percentage * 2.8}%` }}
-                  />
-                </div>
-              </div>
-            ))}
+              ))
+            )}
           </CardContent>
         </Card>
       </div>

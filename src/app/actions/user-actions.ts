@@ -23,6 +23,8 @@ export async function getUsersList() {
         teamId: users.teamId,
         phone: users.phone,
         isActive: users.isActive,
+        roundRobinEnabled: users.roundRobinEnabled,
+        subQueue: users.subQueue,
         createdAt: users.createdAt,
       })
       .from(users)
@@ -59,7 +61,7 @@ export async function createUser(data: unknown) {
     return { success: false, error: parsed.error.issues[0].message };
   }
 
-  const { firstName, lastName, email, role, teamId, phone, password } = parsed.data;
+  const { firstName, lastName, email, role, teamId, phone, password, roundRobinEnabled, subQueue } = parsed.data;
 
   try {
     const cleanEmail = email.trim().toLowerCase();
@@ -84,6 +86,8 @@ export async function createUser(data: unknown) {
       teamId: teamId || null,
       phone: phone || null,
       isActive: true,
+      roundRobinEnabled: roundRobinEnabled ?? true,
+      subQueue: subQueue || null,
     });
 
     await logActivity({
@@ -92,7 +96,7 @@ export async function createUser(data: unknown) {
       entityType: 'user',
       entityId: newUserId,
       action: 'create',
-      afterData: { firstName, lastName, email: cleanEmail, role, teamId },
+      afterData: { firstName, lastName, email: cleanEmail, role, teamId, roundRobinEnabled, subQueue },
       source: 'ui',
     });
 
@@ -112,7 +116,7 @@ export async function updateUser(data: unknown) {
     return { success: false, error: parsed.error.issues[0].message };
   }
 
-  const { id, firstName, lastName, email, role, teamId, phone, isActive, password } = parsed.data;
+  const { id, firstName, lastName, email, role, teamId, phone, isActive, password, roundRobinEnabled, subQueue } = parsed.data;
 
   // Security check: only super_admin can assign or modify super_admin role
   if (role === 'super_admin' && currentUser.role !== 'super_admin') {
@@ -155,6 +159,8 @@ export async function updateUser(data: unknown) {
       teamId: teamId || null,
       phone: phone || null,
       isActive,
+      roundRobinEnabled: roundRobinEnabled ?? existingUser.roundRobinEnabled ?? true,
+      subQueue: subQueue !== undefined ? subQueue : existingUser.subQueue,
       updatedAt: new Date(),
     };
 
@@ -180,6 +186,8 @@ export async function updateUser(data: unknown) {
         teamId: existingUser.teamId,
         phone: existingUser.phone,
         isActive: existingUser.isActive,
+        roundRobinEnabled: existingUser.roundRobinEnabled,
+        subQueue: existingUser.subQueue,
       },
       afterData: {
         firstName,
@@ -189,6 +197,8 @@ export async function updateUser(data: unknown) {
         teamId: teamId || null,
         phone: phone || null,
         isActive,
+        roundRobinEnabled: updateValues.roundRobinEnabled,
+        subQueue: updateValues.subQueue,
       },
       source: 'ui',
     });
@@ -197,6 +207,36 @@ export async function updateUser(data: unknown) {
     return { success: true };
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : 'Failed to update user';
+    return { success: false, error: message };
+  }
+}
+
+export async function toggleUserRoundRobinAction(userId: string, enabled: boolean) {
+  const currentUser = await requireRole(['admin', 'manager', 'team_lead']);
+
+  try {
+    await db
+      .update(users)
+      .set({
+        roundRobinEnabled: enabled,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId));
+
+    await logActivity({
+      actorId: currentUser.id,
+      actorRole: currentUser.role,
+      entityType: 'user',
+      entityId: userId,
+      action: 'update',
+      afterData: { roundRobinEnabled: enabled },
+      source: 'ui',
+    });
+
+    revalidatePath('/admin/users');
+    return { success: true, userId, enabled };
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : 'Failed to toggle round robin';
     return { success: false, error: message };
   }
 }
@@ -280,13 +320,14 @@ export async function createTeam(data: unknown) {
     return { success: false, error: parsed.error.issues[0].message };
   }
 
-  const { name, leadId, description } = parsed.data;
+  const { name, leadId, description, teamType = 'general' } = parsed.data;
 
   try {
     const newTeamId = crypto.randomUUID();
     await db.insert(teams).values({
       id: newTeamId,
       name,
+      teamType,
       leadId: leadId || null,
       description: description || null,
     });
@@ -297,7 +338,7 @@ export async function createTeam(data: unknown) {
       entityType: 'team',
       entityId: newTeamId,
       action: 'create',
-      afterData: { name, leadId, description },
+      afterData: { name, leadId, description, teamType },
       source: 'ui',
     });
 
@@ -322,20 +363,151 @@ export async function getActivityLogs(limit = 50) {
     return logs;
   } catch (err) {
     console.warn('DB query failed for activity logs:', err);
-    return [
-      {
-        id: 'log-1',
-        actorId: 'a0000000-0000-0000-0000-000000000001',
-        actorRole: 'super_admin',
-        entityType: 'system',
-        entityId: 'seed',
-        action: 'system_initialized',
-        beforeData: null,
-        afterData: { note: 'Initial foundation setup and roles configured' },
-        source: 'system',
-        ipAddress: '127.0.0.1',
-        createdAt: new Date(),
-      },
-    ];
+    return [];
+  }
+}
+
+export interface SystemSettingsConfig {
+  overdueSlaHours: number;
+  excessiveRescheduleCount: number;
+  dailyDialsTarget: number;
+  autoSaveIntervalSeconds: number;
+  mandatoryDisposition: boolean;
+  preDialDndSuppression: boolean;
+  piiPhoneMasking: boolean;
+}
+
+export async function getSystemSettingsConfig(): Promise<SystemSettingsConfig> {
+  await requireRole(['admin', 'manager', 'team_lead']);
+
+  try {
+    const rows = await db.select().from(systemSettings);
+    const map = new Map(rows.map((r) => [r.key, r.value as Record<string, unknown>]));
+
+    const escalation = (map.get('escalation_rules') || {}) as Record<string, unknown>;
+    const operational = (map.get('operational_targets') || {}) as Record<string, unknown>;
+    const compliance = (map.get('compliance_policies') || {}) as Record<string, unknown>;
+
+    return {
+      overdueSlaHours: Number(escalation.overdueFollowUpHours ?? 4),
+      excessiveRescheduleCount: Number(escalation.flagRescheduledCount ?? 3),
+      dailyDialsTarget: Number(operational.dailyDialsTarget ?? 80),
+      autoSaveIntervalSeconds: Number(operational.autoSaveIntervalSeconds ?? 10),
+      mandatoryDisposition: compliance.mandatoryDisposition !== false,
+      preDialDndSuppression: compliance.preDialDndSuppression !== false,
+      piiPhoneMasking: compliance.piiPhoneMasking !== false,
+    };
+  } catch (err) {
+    console.error('Failed to get system settings:', err);
+    return {
+      overdueSlaHours: 4,
+      excessiveRescheduleCount: 3,
+      dailyDialsTarget: 80,
+      autoSaveIntervalSeconds: 10,
+      mandatoryDisposition: true,
+      preDialDndSuppression: true,
+      piiPhoneMasking: true,
+    };
+  }
+}
+
+export async function saveSystemSettingsConfig(config: SystemSettingsConfig) {
+  const currentUser = await requireRole(['admin']);
+
+  try {
+    const now = new Date();
+
+    // 1. escalation_rules
+    await db
+      .insert(systemSettings)
+      .values({
+        key: 'escalation_rules',
+        value: {
+          overdueFollowUpHours: config.overdueSlaHours,
+          flagRescheduledCount: config.excessiveRescheduleCount,
+        },
+        description: 'Rules for notifying team leads of neglected follow-ups.',
+        updatedBy: currentUser.id,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: systemSettings.key,
+        set: {
+          value: {
+            overdueFollowUpHours: config.overdueSlaHours,
+            flagRescheduledCount: config.excessiveRescheduleCount,
+          },
+          updatedBy: currentUser.id,
+          updatedAt: now,
+        },
+      });
+
+    // 2. operational_targets
+    await db
+      .insert(systemSettings)
+      .values({
+        key: 'operational_targets',
+        value: {
+          dailyDialsTarget: config.dailyDialsTarget,
+          autoSaveIntervalSeconds: config.autoSaveIntervalSeconds,
+        },
+        description: 'Daily caller dials KPI and autosave configuration.',
+        updatedBy: currentUser.id,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: systemSettings.key,
+        set: {
+          value: {
+            dailyDialsTarget: config.dailyDialsTarget,
+            autoSaveIntervalSeconds: config.autoSaveIntervalSeconds,
+          },
+          updatedBy: currentUser.id,
+          updatedAt: now,
+        },
+      });
+
+    // 3. compliance_policies
+    await db
+      .insert(systemSettings)
+      .values({
+        key: 'compliance_policies',
+        value: {
+          mandatoryDisposition: config.mandatoryDisposition,
+          preDialDndSuppression: config.preDialDndSuppression,
+          piiPhoneMasking: config.piiPhoneMasking,
+        },
+        description: 'TRAI / DLT regulatory compliance and phone masking policies.',
+        updatedBy: currentUser.id,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: systemSettings.key,
+        set: {
+          value: {
+            mandatoryDisposition: config.mandatoryDisposition,
+            preDialDndSuppression: config.preDialDndSuppression,
+            piiPhoneMasking: config.piiPhoneMasking,
+          },
+          updatedBy: currentUser.id,
+          updatedAt: now,
+        },
+      });
+
+    await logActivity({
+      actorId: currentUser.id,
+      actorRole: currentUser.role,
+      entityType: 'setting',
+      entityId: 'system_policies',
+      action: 'update',
+      afterData: { ...config } as Record<string, unknown>,
+      source: 'ui',
+    });
+
+    revalidatePath('/admin/settings');
+    return { success: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Failed to save system settings';
+    return { success: false, error: msg };
   }
 }

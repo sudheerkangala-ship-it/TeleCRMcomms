@@ -84,4 +84,6 @@ export interface DeliveryHealthMetrics {
   medianLatencySeconds: number;
   channelBreakdown: ChannelHealthStats[];
   topErrorCodes: Array<{ code: string; count: number; description: string }>;
+  dayOverDayChangePct?: number | null;
 }
+

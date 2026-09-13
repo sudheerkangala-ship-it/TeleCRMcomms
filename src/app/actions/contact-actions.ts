@@ -35,6 +35,7 @@ import {
 import { normalizeIndianPhone, normalizeEmail, normalizeIndianState, normalizeCompanyName } from '@/lib/ingest/normalizer';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { routeLead } from '@/lib/assignment/lead-router';
 
 export interface ContactsQueryParams {
   limit?: number;
@@ -745,6 +746,35 @@ export async function createSingleContactAction(data: {
     }
   }
 
+  // Check creator user details for Sub-team 3 attribution
+  const [currentUserRecord] = await db
+    .select({ id: users.id, subQueue: users.subQueue, role: users.role })
+    .from(users)
+    .where(eq(users.id, currentUser.id))
+    .limit(1);
+
+  let assignedOwnerId: string | null = null;
+  const initialTags: string[] = [];
+  let assignReason = 'Manual creation assignment';
+
+  if (currentUserRecord?.subQueue === 'subteam_3_self_sourced_sellers') {
+    // Sub-team 3: Direct assignment to the sourcing intern
+    assignedOwnerId = currentUser.id;
+    initialTags.push('subteam_3_self_sourced_sellers');
+    assignReason = 'Self-sourced Intern Lead (Direct Assignment)';
+  } else if (currentUser.role === 'caller') {
+    assignedOwnerId = currentUser.id;
+  } else {
+    // Other roles: Auto-route via round-robin
+    const routing = await routeLead({
+      contactType: data.contactType || 'unknown',
+      registeredAs: 'none',
+      creatorId: currentUser.id,
+    });
+    assignedOwnerId = routing.ownerId;
+    assignReason = routing.reason;
+  }
+
   const contactId = crypto.randomUUID();
   await db.insert(contacts).values({
     id: contactId,
@@ -758,9 +788,21 @@ export async function createSingleContactAction(data: {
     contactType: data.contactType || 'unknown',
     city: data.city || null,
     state: data.state ? normalizeIndianState(data.state) : null,
-    ownerId: currentUser.role === 'caller' ? currentUser.id : null,
+    ownerId: assignedOwnerId,
+    tags: initialTags.length > 0 ? initialTags : sql`ARRAY[]::text[]`,
     source: 'manual_entry',
   });
+
+  if (assignedOwnerId) {
+    await db.insert(contactAssignments).values({
+      id: crypto.randomUUID(),
+      contactId,
+      previousOwnerId: null,
+      newOwnerId: assignedOwnerId,
+      assignedBy: currentUser.id,
+      reason: assignReason,
+    });
+  }
 
   await db.insert(platformStatus).values({
     contactId,
@@ -859,3 +901,172 @@ export async function uploadAndProcessCsvAction(
   revalidatePath('/contacts');
   return summary;
 }
+
+export interface CandidatePair {
+  id: string;
+  matchScore: number;
+  matchReason: string;
+  incoming: {
+    id?: string;
+    firstName: string;
+    lastName: string;
+    phone: string;
+    email?: string;
+    company: string;
+    city?: string;
+    state?: string;
+  };
+  existing: {
+    id: string;
+    firstName: string;
+    lastName: string;
+    phone: string;
+    email?: string;
+    company: string;
+    city?: string;
+    state?: string;
+    ownerName?: string;
+  };
+}
+
+export async function getMergeQueueCandidates(): Promise<CandidatePair[]> {
+  await requireRole(['admin', 'manager', 'team_lead']);
+
+  try {
+    const phoneDuplicates = (await db.execute(sql`
+      SELECT
+        c1.id as inc_id, c1.first_name as inc_first, c1.last_name as inc_last, c1.primary_phone as inc_phone, c1.primary_email as inc_email, c1.city as inc_city, c1.state as inc_state, comp1.name as inc_company,
+        c2.id as ext_id, c2.first_name as ext_first, c2.last_name as ext_last, c2.primary_phone as ext_phone, c2.primary_email as ext_email, c2.city as ext_city, c2.state as ext_state, comp2.name as ext_company,
+        u.first_name as owner_first, u.last_name as owner_last
+      FROM contacts c1
+      JOIN contacts c2 ON RIGHT(REGEXP_REPLACE(c1.primary_phone, '[^0-9]', '', 'g'), 10) = RIGHT(REGEXP_REPLACE(c2.primary_phone, '[^0-9]', '', 'g'), 10)
+        AND c1.id < c2.id
+      LEFT JOIN companies comp1 ON c1.company_id = comp1.id
+      LEFT JOIN companies comp2 ON c2.company_id = comp2.id
+      LEFT JOIN users u ON c2.owner_id = u.id
+      WHERE c1.deleted_at IS NULL AND c2.deleted_at IS NULL
+      LIMIT 50
+    `)) as any[];
+
+    const candidates: CandidatePair[] = [];
+    const seenPairs = new Set<string>();
+
+    for (const r of (phoneDuplicates || [])) {
+      const pairKey = `${r.inc_id}-${r.ext_id}`;
+      if (seenPairs.has(pairKey)) continue;
+      seenPairs.add(pairKey);
+
+      candidates.push({
+        id: `pair-${String(r.inc_id).slice(0, 8)}-${String(r.ext_id).slice(0, 8)}`,
+        matchScore: 95,
+        matchReason: 'Exact match on 10-digit mobile number',
+        incoming: {
+          id: String(r.inc_id),
+          firstName: r.inc_first || '',
+          lastName: r.inc_last || '',
+          phone: r.inc_phone || '',
+          email: r.inc_email || undefined,
+          company: r.inc_company || 'Unassigned Company',
+          city: r.inc_city || undefined,
+          state: r.inc_state || undefined,
+        },
+        existing: {
+          id: String(r.ext_id),
+          firstName: r.ext_first || '',
+          lastName: r.ext_last || '',
+          phone: r.ext_phone || '',
+          email: r.ext_email || undefined,
+          company: r.ext_company || 'Unassigned Company',
+          city: r.ext_city || undefined,
+          state: r.ext_state || undefined,
+          ownerName: r.owner_first ? `${r.owner_first} ${r.owner_last || ''}`.trim() : 'Unassigned',
+        },
+      });
+    }
+
+    return candidates;
+  } catch (err) {
+    console.error('Failed to query merge queue candidates:', err);
+    return [];
+  }
+}
+
+export async function resolveMergePairAction(
+  candidateId: string,
+  incomingId?: string,
+  existingId?: string,
+  action: 'merged' | 'kept_separate' | 'discarded' = 'merged'
+) {
+  const currentUser = await requireRole(['admin', 'manager', 'team_lead']);
+
+  try {
+    if (action === 'merged' && incomingId && existingId) {
+      await db.update(callLogs).set({ contactId: existingId }).where(eq(callLogs.contactId, incomingId));
+      await db.update(messages).set({ contactId: existingId }).where(eq(messages.contactId, incomingId));
+      await db.update(contacts).set({ deletedAt: new Date() }).where(eq(contacts.id, incomingId));
+    }
+
+    await logActivity({
+      actorId: currentUser.id,
+      actorRole: currentUser.role,
+      entityType: 'contact',
+      entityId: existingId || candidateId,
+      action: 'update',
+      afterData: { mergeAction: action, incomingId, existingId },
+      source: 'ui',
+    });
+
+    revalidatePath('/admin/merge-queue');
+    revalidatePath('/contacts');
+    return { success: true };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : 'Failed to resolve candidate pair';
+    return { success: false, error: msg };
+  }
+}
+
+export async function closeSellerSubscriptionAction(params: {
+  contactId: string;
+  amount?: number;
+  notes?: string;
+}) {
+  const currentUser = await getCurrentUser();
+  if (!currentUser) throw new Error('UNAUTHORIZED');
+
+  const { contactId, amount = 7500, notes } = params;
+  const startDate = new Date();
+  const endDate = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000); // 3 months validity
+
+  await db
+    .update(platformStatus)
+    .set({
+      subscriptionStatus: 'active',
+      subscriptionAmount: amount,
+      subscriptionStartDate: startDate,
+      subscriptionEndDate: endDate,
+      subscriptionClosedBy: currentUser.id,
+      lastRemarks: notes ? notes : sql`last_remarks`,
+    })
+    .where(eq(platformStatus.contactId, contactId));
+
+  await logActivity({
+    actorId: currentUser.id,
+    actorRole: currentUser.role,
+    entityType: 'contact',
+    entityId: contactId,
+    action: 'update',
+    afterData: {
+      amount,
+      validityDays: 90,
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+      closedBy: currentUser.id,
+      notes,
+    },
+    source: 'ui',
+  });
+
+  revalidatePath('/contacts');
+  return { success: true, contactId, amount, endDate };
+}
+

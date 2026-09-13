@@ -6,7 +6,9 @@ import {
   callLogs,
   importBatches,
   suppressionList,
+  contactAssignments,
 } from '../../db/schema';
+import { routeLead } from '../assignment/lead-router';
 import {
   normalizeIndianPhone,
   normalizeEmail,
@@ -219,10 +221,29 @@ export async function processCsvImportStream(params: {
       }
     }
 
-    // 8. Insert Contact Record
-    const newContactId = crypto.randomUUID();
+    // 8. Resolve Status and Route Lead
+    const isRegistered = /registered/i.test(rawRegStatus) && !/not/i.test(rawRegStatus);
+    const regMapped = isRegistered
+      ? (rawType === 'seller' ? 'seller' : 'buyer')
+      : (rawRegStatus.toLowerCase() === 'buyer' || rawRegStatus.toLowerCase() === 'seller'
+          ? (rawRegStatus.toLowerCase() as 'buyer' | 'seller')
+          : 'none');
+
     const contactTypeMapped =
       rawType === 'buyer' ? 'buyer' : rawType === 'seller' ? 'seller' : rawType === 'both' ? 'both' : 'unknown';
+
+    // Route according to business rules:
+    // - Legacy registered buyers -> Govardhan team round-robin
+    // - Unregistered buyers -> Reshma team round-robin
+    // - Sellers -> Govardhan team round-robin / intern queue
+    const routingResult = await routeLead({
+      contactType: contactTypeMapped,
+      registeredAs: regMapped,
+      isLegacyUpload: isRegistered && contactTypeMapped === 'buyer',
+      creatorId: uploadedBy,
+    });
+
+    const newContactId = crypto.randomUUID();
 
     await db.insert(contacts).values({
       id: newContactId,
@@ -242,20 +263,25 @@ export async function processCsvImportStream(params: {
       lastContactedAt: parsedLastCallDate || null,
       source: 'csv_import',
       sourceDetail: batchId ? `Import Batch: ${batchId}` : 'Bulk upload',
+      ownerId: routingResult.ownerId || null,
       isDnd,
       phoneValid: true,
       emailValid: Boolean(emailNorm),
       lifecycleStage: 'lead',
     });
 
-    // 9. Initialize Platform Status Record
-    const isRegistered = /registered/i.test(rawRegStatus) && !/not/i.test(rawRegStatus);
-    const regMapped = isRegistered
-      ? (rawType === 'seller' ? 'seller' : 'buyer')
-      : (rawRegStatus.toLowerCase() === 'buyer' || rawRegStatus.toLowerCase() === 'seller'
-          ? (rawRegStatus.toLowerCase() as 'buyer' | 'seller')
-          : 'none');
+    if (routingResult.ownerId) {
+      await db.insert(contactAssignments).values({
+        id: crypto.randomUUID(),
+        contactId: newContactId,
+        previousOwnerId: null,
+        newOwnerId: routingResult.ownerId,
+        assignedBy: uploadedBy,
+        reason: routingResult.reason || 'Automated import assignment',
+      });
+    }
 
+    // 9. Initialize Platform Status Record
     const hasRfq = /rfq raised/i.test(rawRfqStatus) || rawRfqCount > 0;
     const rfqStatusMapped = hasRfq ? 'rfq_raised' : 'not_raised_rfq';
 

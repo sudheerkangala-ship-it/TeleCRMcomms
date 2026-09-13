@@ -79,7 +79,18 @@ export default async function AdminTeamsPage() {
               <Card key={team.id} className="relative overflow-hidden border-t-2 border-t-[#003882]">
               <CardHeader className="pb-2.5">
                 <div className="flex items-center justify-between">
-                  <CardTitle className="text-sm font-semibold">{team.name}</CardTitle>
+                  <div className="space-y-0.5">
+                    <CardTitle className="text-sm font-semibold">{team.name}</CardTitle>
+                    <div className="text-[10px] uppercase font-bold tracking-wider text-blue-600 dark:text-blue-400">
+                      {team.teamType === 'buyers'
+                        ? 'Buyer Acquisition (Reshma)'
+                        : team.teamType === 'sellers'
+                        ? 'Sellers & Active Buyers (Govardhan)'
+                        : team.teamType === 'interns'
+                        ? 'Intern Squads (Subscription)'
+                        : 'General Squad'}
+                    </div>
+                  </div>
                   <Badge variant="navy">{members.length} Members</Badge>
                 </div>
               </CardHeader>

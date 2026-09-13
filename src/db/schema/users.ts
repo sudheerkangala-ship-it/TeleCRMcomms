@@ -10,9 +10,17 @@ export const userRoleEnum = pgEnum('user_role', [
   'viewer',
 ]);
 
+export const teamTypeEnum = pgEnum('team_type', [
+  'buyers',
+  'sellers',
+  'interns',
+  'general',
+]);
+
 export const teams = pgTable('teams', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: varchar('name', { length: 100 }).notNull(),
+  teamType: teamTypeEnum('team_type').default('general').notNull(),
   leadId: uuid('lead_id'),
   description: text('description'),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -31,6 +39,8 @@ export const users = pgTable('users', {
   phone: varchar('phone', { length: 20 }),
   avatarUrl: text('avatar_url'),
   isActive: boolean('is_active').default(true).notNull(),
+  roundRobinEnabled: boolean('round_robin_enabled').default(true).notNull(),
+  subQueue: varchar('sub_queue', { length: 50 }),
   createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
 });

@@ -6,13 +6,19 @@ import { UserPlus, X, Loader2 } from 'lucide-react';
 import { createUser } from '@/app/actions/user-actions';
 
 interface UserFormModalProps {
-  teams: Array<{ id: string; name: string }>;
+  teams: Array<{ id: string; name: string; teamType?: string }>;
 }
 
 export function UserFormModal({ teams }: UserFormModalProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [selectedTeamId, setSelectedTeamId] = useState<string>('');
+  const [roundRobinEnabled, setRoundRobinEnabled] = useState(true);
+  const [subQueue, setSubQueue] = useState<string>('');
+
+  const selectedTeam = teams.find((t) => t.id === selectedTeamId);
+  const isInternTeam = selectedTeam?.teamType === 'interns' || /intern/i.test(selectedTeam?.name || '');
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -23,15 +29,20 @@ export function UserFormModal({ teams }: UserFormModalProps) {
       lastName: formData.get('lastName') as string,
       email: formData.get('email') as string,
       role: formData.get('role') as string,
-      teamId: (formData.get('teamId') as string) || null,
+      teamId: selectedTeamId || null,
       phone: (formData.get('phone') as string) || null,
       password: (formData.get('password') as string) || undefined,
+      roundRobinEnabled,
+      subQueue: isInternTeam ? subQueue || null : null,
     };
 
     startTransition(async () => {
       const res = await createUser(data);
       if (res.success) {
         setIsOpen(false);
+        setSelectedTeamId('');
+        setRoundRobinEnabled(true);
+        setSubQueue('');
       } else {
         setError(res.error || 'Failed to create user');
       }
@@ -135,6 +146,8 @@ export function UserFormModal({ teams }: UserFormModalProps) {
                   </label>
                   <select
                     name="teamId"
+                    value={selectedTeamId}
+                    onChange={(e) => setSelectedTeamId(e.target.value)}
                     className="w-full px-2.5 py-1.5 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 focus:ring-1 focus:ring-blue-500 outline-none"
                   >
                     <option value="">None (Unassigned)</option>
@@ -145,6 +158,53 @@ export function UserFormModal({ teams }: UserFormModalProps) {
                     ))}
                   </select>
                 </div>
+              </div>
+
+              {/* Intern Sub-Queue Selector (Displayed only when Intern Team is selected) */}
+              {isInternTeam && (
+                <div className="p-2.5 rounded bg-blue-50/50 dark:bg-blue-950/20 border border-blue-100 dark:border-blue-900/50">
+                  <label className="block text-blue-900 dark:text-blue-300 font-semibold mb-1">
+                    Intern Squad / Sub-Queue *
+                  </label>
+                  <select
+                    value={subQueue}
+                    onChange={(e) => setSubQueue(e.target.value)}
+                    required
+                    className="w-full px-2.5 py-1.5 rounded border border-blue-200 dark:border-blue-800 bg-white dark:bg-zinc-800 focus:ring-1 focus:ring-blue-500 outline-none"
+                  >
+                    <option value="">Select an intern sub-queue...</option>
+                    <option value="subteam_1_registered_sellers">
+                      Sub-team 1: Registered Sellers (₹7,500 Subscriptions)
+                    </option>
+                    <option value="subteam_2_cold_db_sellers">
+                      Sub-team 2: Cold DB Sellers (Register & Subscriptions)
+                    </option>
+                    <option value="subteam_3_self_sourced_sellers">
+                      Sub-team 3: Self-Sourced Leads (Direct Intern Ownership)
+                    </option>
+                  </select>
+                  <span className="text-[11px] text-blue-600 dark:text-blue-400 mt-1 block">
+                    Defines the specific lead pool this intern will receive and work on.
+                  </span>
+                </div>
+              )}
+
+              {/* Round-Robin Assignment Toggle */}
+              <div className="flex items-center justify-between p-2.5 rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/40">
+                <div>
+                  <label className="block font-medium text-zinc-900 dark:text-zinc-100 cursor-pointer">
+                    Round-Robin Lead Assignment
+                  </label>
+                  <span className="text-[11px] text-zinc-500 block">
+                    Automatically distribute new pool leads to this member.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={roundRobinEnabled}
+                  onChange={(e) => setRoundRobinEnabled(e.target.checked)}
+                  className="w-4 h-4 rounded border-zinc-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                />
               </div>
 
               <div>

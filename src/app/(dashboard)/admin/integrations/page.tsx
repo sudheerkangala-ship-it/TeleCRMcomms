@@ -89,11 +89,15 @@ export default async function AdminIntegrationsPage() {
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">Caller ID Trunk:</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">+91 22 6988 0000 (PRCUEV)</span>
+                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                  {process.env.ICS_CALLER_ID || (isIcsConfigured ? '+91 22 6988 0000' : 'Mock Simulator Trunk')}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">Telephony Engine:</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">ICS Cloud PBX Trunk</span>
+                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                  {isIcsConfigured ? 'ICS Cloud PBX Trunk' : 'Development Simulator'}
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">Telemetry Webhook:</span>
@@ -105,10 +109,17 @@ export default async function AdminIntegrationsPage() {
               <span className="text-[11px] text-zinc-500">
                 Documentation: <span className="font-mono text-zinc-700 dark:text-zinc-300">INTEGRATIONS.md</span>
               </span>
-              <Button variant="outline" size="sm" className="h-7 text-xs gap-1">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                Healthy (Ping 34ms)
-              </Button>
+              <Badge
+                variant="outline"
+                className={`text-[10px] font-mono gap-1 ${
+                  isIcsConfigured
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400'
+                    : 'bg-zinc-100 text-zinc-600 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-400'
+                }`}
+              >
+                <CheckCircle2 className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                {isIcsConfigured ? 'Trunk Live' : 'Mock Active'}
+              </Badge>
             </div>
           </CardContent>
         </Card>
@@ -130,7 +141,7 @@ export default async function AdminIntegrationsPage() {
                 variant="outline"
                 className="text-[10px] font-mono uppercase bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-950/30 dark:text-purple-400"
               >
-                Connector Ready (Phase 5)
+                {isApolloConfigured ? 'API Connected' : 'Connector Ready'}
               </Badge>
             </div>
           </CardHeader>
@@ -143,7 +154,7 @@ export default async function AdminIntegrationsPage() {
               <div className="flex justify-between">
                 <span className="text-zinc-500">API Status:</span>
                 <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                  {isApolloConfigured ? 'Key Configured' : 'Sandbox Ready'}
+                  {isApolloConfigured ? 'Key Configured' : 'Awaiting APOLLO_API_KEY'}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -151,12 +162,12 @@ export default async function AdminIntegrationsPage() {
                 <span className="font-semibold text-zinc-800 dark:text-zinc-200">Domain + Full Name</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Monthly Credit Quota:</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">10,000 requests</span>
-              </div>
-              <div className="flex justify-between">
                 <span className="text-zinc-500">Rate Limit:</span>
                 <span className="font-semibold text-zinc-800 dark:text-zinc-200">120 req / min</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-zinc-500">Enrichment Endpoint:</span>
+                <span className="font-semibold text-zinc-800 dark:text-zinc-200">/api/enrichment/apollo</span>
               </div>
             </div>
 
@@ -164,9 +175,16 @@ export default async function AdminIntegrationsPage() {
               <span className="text-[11px] text-zinc-500">
                 Specification: <span className="font-mono text-zinc-700 dark:text-zinc-300">Phase 5 Deliverable</span>
               </span>
-              <Button variant="outline" size="sm" className="h-7 text-xs gap-1" disabled>
-                Configure Sync
-              </Button>
+              <Badge
+                variant="outline"
+                className={`text-[10px] font-mono ${
+                  isApolloConfigured
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400'
+                    : 'bg-zinc-100 text-zinc-500 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-400'
+                }`}
+              >
+                {isApolloConfigured ? 'Ready to Sync' : 'Sandbox Ready'}
+              </Badge>
             </div>
           </CardContent>
         </Card>

@@ -4,6 +4,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { UserFormModal } from './user-form-modal';
 import { UserRowActions } from './user-row-actions';
+import { RoundRobinToggle } from './round-robin-toggle';
 import {
   Mail,
   Users,
@@ -28,6 +29,12 @@ export default async function AdminUsersPage() {
     team_lead: 'blue',
     caller: 'success',
     viewer: 'secondary',
+  };
+
+  const subQueueLabels: Record<string, string> = {
+    subteam_1_registered_sellers: 'Squad 1: Reg. Sellers (₹7.5k Sub)',
+    subteam_2_cold_db_sellers: 'Squad 2: Cold DB (Reg + Sub)',
+    subteam_3_self_sourced_sellers: 'Squad 3: Self-Sourced (Direct)',
   };
 
   return (
@@ -91,7 +98,8 @@ export default async function AdminUsersPage() {
                   <th className="py-2.5 px-4">Name</th>
                   <th className="py-2.5 px-4">Email</th>
                   <th className="py-2.5 px-4">Role</th>
-                  <th className="py-2.5 px-4">Calling Team</th>
+                  <th className="py-2.5 px-4">Calling Team & Queue</th>
+                  <th className="py-2.5 px-4">Round-Robin</th>
                   <th className="py-2.5 px-4">Phone</th>
                   <th className="py-2.5 px-4">Status</th>
                   <th className="py-2.5 px-4">Created</th>
@@ -101,7 +109,7 @@ export default async function AdminUsersPage() {
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800/60 font-sans">
                 {users.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-12 text-center text-zinc-500 text-xs">
+                    <td colSpan={9} className="py-12 text-center text-zinc-500 text-xs">
                       No registered users found. Create your first team member using the button above.
                     </td>
                   </tr>
@@ -126,7 +134,28 @@ export default async function AdminUsersPage() {
                           </Badge>
                         </td>
                         <td className="py-3 px-4 text-zinc-600 dark:text-zinc-400">
-                          {team ? team.name : <span className="text-zinc-400 italic">No Squad Assigned</span>}
+                          <div>
+                            {team ? (
+                              <span className="font-medium text-zinc-900 dark:text-zinc-200">
+                                {team.name}
+                              </span>
+                            ) : (
+                              <span className="text-zinc-400 italic">No Squad Assigned</span>
+                            )}
+                            {u.subQueue && subQueueLabels[u.subQueue] && (
+                              <div className="mt-0.5">
+                                <span className="inline-block px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900">
+                                  {subQueueLabels[u.subQueue]}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <RoundRobinToggle
+                            userId={u.id}
+                            initialEnabled={u.roundRobinEnabled ?? true}
+                          />
                         </td>
                         <td className="py-3 px-4 text-zinc-600 dark:text-zinc-300 font-mono">
                           {u.phone || '—'}

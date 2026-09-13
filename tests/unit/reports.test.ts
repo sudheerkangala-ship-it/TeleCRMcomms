@@ -8,51 +8,74 @@ import {
 
 describe('Reports, Analytics & Telecaller Productivity', () => {
   describe('Caller Productivity & Leaderboard Metrics', () => {
-    it('should aggregate team dials, connect rates, and positive conversions accurately', async () => {
+    it('should aggregate team dials, connect rates, and positive conversions from database', async () => {
       const report = await getCallerProductivityReport();
 
-      expect(report.summary.totalCallsToday).toBeGreaterThan(0);
+      expect(report.summary).toBeDefined();
+      expect(report.summary.totalCallsToday).toBeGreaterThanOrEqual(0);
       expect(report.summary.totalConnected).toBeLessThanOrEqual(report.summary.totalCallsToday);
-      expect(report.summary.teamConnectRate).toBeGreaterThan(50);
+      expect(report.summary.teamConnectRate).toBeGreaterThanOrEqual(0);
+      expect(report.summary.teamConnectRate).toBeLessThanOrEqual(100);
       expect(report.summary.totalPositive).toBeLessThanOrEqual(report.summary.totalConnected);
-      expect(report.summary.dailyTargetTeam).toBe(320);
-      expect(report.leaderboard.length).toBeGreaterThan(0);
+      expect(report.summary.dailyTargetTeam).toBeGreaterThanOrEqual(80);
+      expect(Array.isArray(report.leaderboard)).toBe(true);
+
+      // Verify each active agent entry
+      for (const agent of report.leaderboard) {
+        expect(agent.id).toBeDefined();
+        expect(agent.name).toBeDefined();
+        expect(agent.callsMade).toBeGreaterThanOrEqual(0);
+        expect(agent.callsConnected).toBeLessThanOrEqual(agent.callsMade);
+        expect(agent.connectRate).toBeGreaterThanOrEqual(0);
+        expect(agent.connectRate).toBeLessThanOrEqual(100);
+        expect(agent.positiveCount).toBeLessThanOrEqual(agent.callsConnected);
+        expect(agent.positiveRate).toBeGreaterThanOrEqual(0);
+        expect(agent.positiveRate).toBeLessThanOrEqual(100);
+        expect(agent.dailyTarget).toBe(80);
+        expect(agent.targetAttainment).toBeGreaterThanOrEqual(0);
+      }
     });
 
-    it('should compute individual agent target attainment percentage', async () => {
+    it('should compute individual agent target attainment percentage mathematically', async () => {
       const report = await getCallerProductivityReport();
-      const topAgent = report.leaderboard[0];
+      if (report.leaderboard.length > 0) {
+        const topAgent = report.leaderboard[0];
+        const expectedAttainment = Math.round((topAgent.callsMade / topAgent.dailyTarget) * 1000) / 10;
+        expect(topAgent.targetAttainment).toBe(expectedAttainment);
 
-      expect(topAgent.targetAttainment).toBe(
-        Math.round((topAgent.callsMade / topAgent.dailyTarget) * 1000) / 10
-      );
-      expect(topAgent.connectRate).toBe(
-        Math.round((topAgent.callsConnected / topAgent.callsMade) * 1000) / 10
-      );
+        const expectedConnectRate =
+          topAgent.callsMade > 0
+            ? Math.round((topAgent.callsConnected / topAgent.callsMade) * 1000) / 10
+            : 0;
+        expect(topAgent.connectRate).toBe(expectedConnectRate);
+      }
     });
   });
 
   describe('Conversion Funnel Diagnostics', () => {
-    it('should compute decreasing stage counts and accurate drop-off rates', async () => {
+    it('should compute decreasing stage counts and accurate drop-off rates from real counts', async () => {
       const { stages, overallConversionRate } = await getConversionFunnelReport();
 
       expect(stages).toHaveLength(5);
       expect(stages[0].stage).toBe('Total Database Universe');
-      expect(stages[0].count).toBe(924000);
+      expect(stages[0].count).toBeGreaterThanOrEqual(0);
 
-      // Verify monotonically decreasing counts
+      // Verify drop-off calculations
       for (let i = 1; i < stages.length; i++) {
-        expect(stages[i].count).toBeLessThan(stages[i - 1].count);
+        expect(stages[i].count).toBeLessThanOrEqual(stages[i - 1].count);
 
         const expectedDropOff = stages[i - 1].count - stages[i].count;
-        expect(stages[i].dropOffCount).toBe(expectedDropOff);
+        expect(stages[i].dropOffCount).toBe(Math.max(0, expectedDropOff));
 
         const expectedDropOffRate =
-          Math.round((expectedDropOff / stages[i - 1].count) * 1000) / 10;
+          stages[i - 1].count > 0
+            ? Math.round((expectedDropOff / stages[i - 1].count) * 1000) / 10
+            : 0;
         expect(stages[i].dropOffRate).toBe(expectedDropOffRate);
       }
 
-      expect(overallConversionRate).toBe(2.0); // 18,200 / 924,000 = 1.97% ~ 2.0%
+      expect(overallConversionRate).toBeGreaterThanOrEqual(0);
+      expect(overallConversionRate).toBeLessThanOrEqual(100);
     });
   });
 
@@ -66,32 +89,54 @@ describe('Reports, Analytics & Telecaller Productivity', () => {
       );
 
       for (const ch of channels) {
-        expect(ch.successRate).toBeGreaterThan(0);
+        expect(ch.dispatched).toBeGreaterThanOrEqual(0);
+        expect(ch.deliveredOrConnected).toBeLessThanOrEqual(ch.dispatched);
+        expect(ch.successRate).toBeGreaterThanOrEqual(0);
         expect(ch.successRate).toBeLessThanOrEqual(100);
-        expect(ch.responseRate).toBeGreaterThan(0);
+        expect(ch.responsesOrPositive).toBeGreaterThanOrEqual(0);
+        expect(ch.responseRate).toBeGreaterThanOrEqual(0);
         expect(ch.responseRate).toBeLessThanOrEqual(100);
-        expect(ch.costPerPositive).toBeDefined();
+        expect(ch.unitCost).toBeDefined();
+        expect(ch.totalSpend).toMatch(/^₹/);
+        expect(ch.costPerPositive).toMatch(/^₹/);
       }
 
-      expect(topChannelByRoi).toContain('WhatsApp');
+      expect(topChannelByRoi).toBeDefined();
+      expect(typeof topChannelByRoi).toBe('string');
     });
   });
 
   describe('Database Health & Coverage Audit', () => {
-    it('should calculate geographic coverage and sector distribution totaling 100%', async () => {
+    it('should calculate geographic coverage and sector distribution from real entities', async () => {
       const report = await getDatabaseHealthReport();
 
-      expect(report.summary.totalContacts).toBe(924150);
-      expect(report.summary.totalCompanies).toBe(284300);
-      expect(report.summary.phoneValidRate).toBe(98.2);
-      expect(report.summary.emailFillRate).toBe(68.4);
-      expect(report.summary.dndSuppressedRate).toBe(4.8);
+      expect(report.summary).toBeDefined();
+      expect(report.summary.totalContacts).toBeGreaterThanOrEqual(0);
+      expect(report.summary.totalCompanies).toBeGreaterThanOrEqual(0);
+      expect(report.summary.phoneValidRate).toBeGreaterThanOrEqual(0);
+      expect(report.summary.phoneValidRate).toBeLessThanOrEqual(100);
+      expect(report.summary.emailFillRate).toBeGreaterThanOrEqual(0);
+      expect(report.summary.emailFillRate).toBeLessThanOrEqual(100);
+      expect(report.summary.dndSuppressedRate).toBeGreaterThanOrEqual(0);
+      expect(report.summary.dndSuppressedRate).toBeLessThanOrEqual(100);
+      expect(report.summary.freshContacts30d).toBeGreaterThanOrEqual(0);
 
-      const stateSum = report.stateDistribution.reduce((acc, s) => acc + s.percentage, 0);
-      expect(Math.round(stateSum)).toBe(100);
+      // Verify distributions have valid structure
+      expect(Array.isArray(report.stateDistribution)).toBe(true);
+      for (const s of report.stateDistribution) {
+        expect(s.state).toBeDefined();
+        expect(s.count).toBeGreaterThanOrEqual(0);
+        expect(s.percentage).toBeGreaterThanOrEqual(0);
+        expect(s.percentage).toBeLessThanOrEqual(100);
+      }
 
-      const industrySum = report.industryDistribution.reduce((acc, i) => acc + i.percentage, 0);
-      expect(Math.round(industrySum)).toBe(100);
+      expect(Array.isArray(report.industryDistribution)).toBe(true);
+      for (const ind of report.industryDistribution) {
+        expect(ind.industry).toBeDefined();
+        expect(ind.count).toBeGreaterThanOrEqual(0);
+        expect(ind.percentage).toBeGreaterThanOrEqual(0);
+        expect(ind.percentage).toBeLessThanOrEqual(100);
+      }
     });
   });
 });

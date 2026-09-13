@@ -8,6 +8,13 @@
       "when": 1788978939728,
       "tag": "0000_long_jimmy_woo",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1789325413900,
+      "tag": "0001_slim_avengers",
+      "breakpoints": true
     }
   ]
 }

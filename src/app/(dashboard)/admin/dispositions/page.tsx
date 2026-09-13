@@ -2,8 +2,8 @@ import { requireRole } from '@/lib/auth/session';
 import { getDispositionsList } from '@/app/actions/calling-actions';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Plus, Check, X, ShieldAlert, Sparkles, AlertCircle } from 'lucide-react';
+import { Check, X, ShieldAlert, Sparkles, AlertCircle } from 'lucide-react';
+import { DispositionFormModal } from './disposition-form-modal';
 
 export default async function AdminDispositionsPage() {
   await requireRole(['admin']);
@@ -12,10 +12,7 @@ export default async function AdminDispositionsPage() {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-end">
-        <Button size="sm" className="bg-[#FF4D00] hover:bg-[#E04400] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
-          <Plus className="w-3.5 h-3.5" />
-          Add Custom Disposition
-        </Button>
+        <DispositionFormModal />
       </div>
 
       <Card>

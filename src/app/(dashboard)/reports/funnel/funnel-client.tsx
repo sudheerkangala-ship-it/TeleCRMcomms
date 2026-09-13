@@ -39,6 +39,33 @@ export function FunnelClient({ stages, overallConversionRate }: FunnelClientProp
         </div>
       </div>
 
+      {/* Empty Database Notice */}
+      {(!stages[0] || stages[0].count === 0) && (
+        <Card className="border-dashed border-zinc-300 dark:border-zinc-700 bg-zinc-50/50 dark:bg-zinc-900/40 p-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-400">
+                <Users className="h-5 w-5" />
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                  No contacts indexed in database yet
+                </p>
+                <p className="text-[11px] text-zinc-500">
+                  Import contacts via CSV or add them manually to begin tracking multi-stage conversion across outreach, connected calls, and buyer onboarding.
+                </p>
+              </div>
+            </div>
+            <a href="/contacts/import" className="shrink-0">
+              <Button size="sm" className="h-8 text-xs gap-1.5">
+                <Sparkles className="h-3.5 w-3.5" />
+                Import Contacts
+              </Button>
+            </a>
+          </div>
+        </Card>
+      )}
+
       {/* Funnel Visualization Cards */}
       <div className="space-y-3">
         {stages.map((st, idx) => {
@@ -158,9 +185,19 @@ export function FunnelClient({ stages, overallConversionRate }: FunnelClientProp
                       {idx === 0 ? '—' : `${st.dropOffRate}%`}
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-mono text-[10px]">
-                        OPTIMAL
-                      </Badge>
+                      {st.count === 0 ? (
+                        <Badge variant="outline" className="bg-zinc-100 text-zinc-600 border-zinc-200 dark:bg-zinc-800 dark:text-zinc-400 font-mono text-[10px]">
+                          NO DATA
+                        </Badge>
+                      ) : st.dropOffRate > 75 ? (
+                        <Badge variant="outline" className="bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400 font-mono text-[10px]">
+                          DROP-OFF ALERT
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-mono text-[10px]">
+                          HEALTHY
+                        </Badge>
+                      )}
                     </td>
                   </tr>
                 ))}

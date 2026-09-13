@@ -9,7 +9,7 @@ import {
   contacts,
   users,
 } from '@/db/schema';
-import { eq, and, desc, asc, sql, or, inArray, like, ilike, gte } from 'drizzle-orm';
+import { eq, and, desc, asc, sql, or, inArray, like, ilike, gte, lt } from 'drizzle-orm';
 import { getCurrentUser, requireRole } from '@/lib/auth/session';
 import { logActivity } from '@/lib/audit/logger';
 import { multiChannelDispatcher } from '@/lib/integrations/messaging/adapter';
@@ -341,15 +341,39 @@ export async function removeFromSuppressionAction(id: string) {
 export async function getDeliveryHealthMetrics(): Promise<DeliveryHealthMetrics> {
   try {
     const twentyFourHoursAgo = new Date(Date.now() - 24 * 3600000);
-    const msgs = await db
-      .select({
-        channel: messages.channel,
-        status: messages.status,
-      })
-      .from(messages)
-      .where(gte(messages.createdAt, twentyFourHoursAgo));
+    const fortyEightHoursAgo = new Date(Date.now() - 48 * 3600000);
+
+    const [msgs, prevMsgs] = await Promise.all([
+      db
+        .select({
+          channel: messages.channel,
+          status: messages.status,
+          errorMessage: messages.errorMessage,
+        })
+        .from(messages)
+        .where(gte(messages.createdAt, twentyFourHoursAgo)),
+      db
+        .select({
+          id: messages.id,
+        })
+        .from(messages)
+        .where(
+          and(
+            gte(messages.createdAt, fortyEightHoursAgo),
+            lt(messages.createdAt, twentyFourHoursAgo)
+          )
+        ),
+    ]);
 
     const total = msgs.length;
+    const prevTotal = prevMsgs.length;
+    const dayOverDayChangePct =
+      prevTotal > 0
+        ? Math.round(((total - prevTotal) / prevTotal) * 1000) / 10
+        : total > 0
+        ? 100
+        : 0;
+
     const delivered = msgs.filter((m) => m.status === 'delivered' || m.status === 'read').length;
     const failed = msgs.filter((m) => m.status === 'failed' || m.status === 'bounced').length;
 
@@ -368,13 +392,32 @@ export async function getDeliveryHealthMetrics(): Promise<DeliveryHealthMetrics>
       };
     });
 
+    // Group actual error reasons if any failures occurred
+    const errorMap: Record<string, number> = {};
+    msgs
+      .filter((m) => m.status === 'failed' || m.status === 'bounced')
+      .forEach((m) => {
+        const code = m.errorMessage?.trim() || 'GATEWAY_REJECTED';
+        errorMap[code] = (errorMap[code] || 0) + 1;
+      });
+
+    const topErrorCodes = Object.entries(errorMap)
+      .map(([code, errCount]) => ({
+        code,
+        count: errCount,
+        description: 'Gateway delivery rejection recorded during telco dispatch',
+      }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 10);
+
     return {
       totalDispatched24h: total,
       overallDeliveryRate: total > 0 ? Math.round((delivered / total) * 1000) / 10 : 100,
       overallBounceRate: total > 0 ? Math.round((failed / total) * 1000) / 10 : 0,
       medianLatencySeconds: 0,
       channelBreakdown,
-      topErrorCodes: [],
+      topErrorCodes,
+      dayOverDayChangePct,
     };
   } catch (err) {
     console.error('DB query failed for delivery health metrics:', err);
@@ -389,6 +432,7 @@ export async function getDeliveryHealthMetrics(): Promise<DeliveryHealthMetrics>
         { channel: 'email', sent24h: 0, delivered24h: 0, failed24h: 0, deliveryRate: 100, avgLatencySeconds: 0 },
       ],
       topErrorCodes: [],
+      dayOverDayChangePct: 0,
     };
   }
 }
