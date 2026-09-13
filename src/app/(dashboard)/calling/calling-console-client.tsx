@@ -22,6 +22,7 @@ import {
   Minus,
   FileText,
   Filter,
+  Copy,
 } from 'lucide-react';
 import Link from 'next/link';
 import { formatDate } from '@/lib/utils';
@@ -135,17 +136,24 @@ export function CallingConsoleClient({
     }
   }, [queueIndex, currentContact?.id]);
 
-  // Timer effect for live connected state
-  useEffect(() => {
-    let interval: NodeJS.Timeout;
-    if (callState === 'connected') {
-      interval = setInterval(() => {
-        setTimerSeconds((prev) => prev + 1);
-        setTotalTalkSeconds((prev) => prev + 1);
-      }, 1000);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyPhone = () => {
+    if (currentContact?.primaryPhone) {
+      navigator.clipboard.writeText(currentContact.primaryPhone);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     }
+  };
+
+  // Stopwatch timer per lead
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTimerSeconds((prev) => prev + 1);
+      setTotalTalkSeconds((prev) => prev + 1);
+    }, 1000);
     return () => clearInterval(interval);
-  }, [callState]);
+  }, [queueIndex, currentContact?.id]);
 
   // Draft autosave effect
   useEffect(() => {
@@ -169,7 +177,7 @@ export function CallingConsoleClient({
       }
 
       if (e.key === 'c' || e.key === 'C') {
-        if (callState === 'idle') handleStartCall();
+        handleCopyPhone();
       } else if (e.key === '1') {
         setConnectedStatus('connected');
       } else if (e.key === '2') {
@@ -185,31 +193,17 @@ export function CallingConsoleClient({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [callState, connectedStatus, responseOutcome, remarks, queueIndex]);
+  }, [connectedStatus, responseOutcome, remarks, queueIndex]);
 
-  // Telephony controls
-  const handleStartCall = async () => {
-    setCallState('ringing');
+  // Manual Dialing Controls
+  const handleStartCall = () => {
     setValidationError(null);
-    setTimerSeconds(0);
     setSessionDials((prev) => prev + 1);
-
-    const res = await initiateCallAction({
-      contactId: currentContact.id,
-      customerPhone: currentContact.primaryPhone,
-    });
-    setProviderCallId(res.providerCallId);
-
-    // Simulate connection after 2.5 seconds
-    setTimeout(() => {
-      setCallState('connected');
-      setConnectedStatus('connected');
-      setSessionConnects((prev) => prev + 1);
-    }, 2500);
+    handleCopyPhone();
   };
 
   const handleEndCall = () => {
-    setCallState('ended');
+    setCallState('idle');
   };
 
   // Quick chip handler for "Not Connected"
@@ -258,7 +252,7 @@ export function CallingConsoleClient({
         followUpIsoString = retryDate.toISOString();
       }
 
-      await logCallAction({
+      const res = await logCallAction({
         contactId: currentContact.id,
         dispositionId: targetDisp ? targetDisp.id : undefined,
         durationSeconds: timerSeconds + 4,
@@ -283,8 +277,16 @@ export function CallingConsoleClient({
           : undefined,
       });
 
+      if (!res.success) {
+        setValidationError(res.error || 'Failed to save call disposition');
+        return;
+      }
+
       if (isInterested) {
         setSessionPositive((prev) => prev + 1);
+      }
+      if (isConnected) {
+        setSessionConnects((prev) => prev + 1);
       }
 
       // Reset for next lead
@@ -428,7 +430,33 @@ export function CallingConsoleClient({
                   {currentContact.industry} · {currentContact.city}, {currentContact.state}
                 </div>
                 <div className="font-mono text-base font-bold text-blue-600 dark:text-blue-400 pt-1 flex items-center justify-between">
-                  <span>{currentContact.primaryPhone}</span>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={`tel:${currentContact.primaryPhone}`}
+                      className="hover:underline flex items-center gap-1"
+                      title="Click to dial on phone"
+                    >
+                      <span>{currentContact.primaryPhone}</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={handleCopyPhone}
+                      className="px-1.5 py-0.5 rounded bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-800 dark:hover:bg-zinc-700 text-zinc-600 dark:text-zinc-300 transition-colors text-[10px] flex items-center gap-1 cursor-pointer"
+                      title="Copy phone number"
+                    >
+                      {copied ? (
+                        <>
+                          <Check className="w-3 h-3 text-emerald-600" />
+                          <span className="text-emerald-600 font-sans font-semibold">Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3 h-3" />
+                          <span className="font-sans">Copy</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
                   <Badge variant="outline" className="font-sans text-[10px] font-normal">
                     Slot: {currentContact.timeSlot || '10:00 AM - 11:00 AM'}
                   </Badge>
@@ -503,61 +531,42 @@ export function CallingConsoleClient({
             {/* Dialer Header */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-zinc-100 dark:border-zinc-800">
               <div className="flex items-center gap-3">
-                <div
-                  className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-white shadow-sm transition-all ${
-                    callState === 'connected'
-                      ? 'bg-emerald-600 animate-pulse'
-                      : callState === 'ringing'
-                      ? 'bg-amber-500 animate-bounce'
-                      : callState === 'ended'
-                      ? 'bg-zinc-700'
-                      : 'bg-zinc-300 dark:bg-zinc-700 text-zinc-600'
-                  }`}
-                >
+                <div className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold shadow-xs">
                   <PhoneCall className="w-5 h-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-zinc-900 dark:text-zinc-50 capitalize">
-                      Call State: {callState}
+                    <span className="text-sm font-bold text-zinc-900 dark:text-zinc-50">
+                      Manual Telecalling
                     </span>
-                    {callState === 'connected' && (
-                      <span className="w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
-                    )}
+                    <Badge variant="outline" className="text-[10px] font-mono text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300">
+                      Live
+                    </Badge>
                   </div>
                   <span className="font-mono text-xs text-zinc-500">
-                    {callState === 'connected'
-                      ? `Talk Duration: ${formatTimer(timerSeconds)}`
-                      : callState === 'ringing'
-                      ? 'Ringing customer leg...'
-                      : callState === 'ended'
-                      ? `Call Finished (${formatTimer(timerSeconds)})`
-                      : 'Ready to dial mobile'}
+                    Lead Review Time: {formatTimer(timerSeconds)}
                   </span>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
-                {callState === 'idle' && (
-                  <Button
-                    onClick={handleStartCall}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-4 h-9 shadow-sm"
-                  >
-                    <PhoneCall className="w-3.5 h-3.5 mr-1.5" />
-                    Dial Mobile [C]
-                  </Button>
-                )}
+                <a
+                  href={`tel:${currentContact.primaryPhone}`}
+                  onClick={() => setSessionDials((prev) => prev + 1)}
+                  className="inline-flex items-center justify-center bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-4 h-9 rounded-md shadow-xs transition-colors cursor-pointer"
+                >
+                  <PhoneCall className="w-3.5 h-3.5 mr-1.5" />
+                  Dial on Phone
+                </a>
 
-                {(callState === 'ringing' || callState === 'connected') && (
-                  <Button
-                    variant="destructive"
-                    onClick={handleEndCall}
-                    className="h-9 text-xs font-semibold px-4 shadow-sm"
-                  >
-                    <PhoneOff className="w-3.5 h-3.5 mr-1.5" />
-                    Hang Up
-                  </Button>
-                )}
+                <Button
+                  variant="outline"
+                  onClick={handleCopyPhone}
+                  className="h-9 text-xs gap-1.5"
+                >
+                  {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  {copied ? 'Copied' : 'Copy Number'}
+                </Button>
 
                 <Button
                   variant="outline"

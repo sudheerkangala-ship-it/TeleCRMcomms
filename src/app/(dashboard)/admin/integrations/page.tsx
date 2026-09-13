@@ -62,30 +62,26 @@ export default async function AdminIntegrationsPage() {
                   <PhoneCall className="h-5 w-5" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold">ICS Telephony Voice Gateway</CardTitle>
+                  <CardTitle className="text-base font-semibold">Telephony & ICS Messaging Gateway</CardTitle>
                 </div>
               </div>
               <Badge
                 variant="outline"
-                className={`text-[10px] font-mono uppercase ${
-                  isIcsConfigured
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/30 dark:text-emerald-400'
-                    : 'bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/30 dark:text-amber-400'
-                }`}
+                className="text-[10px] font-mono uppercase bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/30 dark:text-emerald-400"
               >
-                {isIcsConfigured ? 'Live Production' : 'Mock Simulator Active'}
+                Manual Dialing Active
               </Badge>
             </div>
           </CardHeader>
           <CardContent className="space-y-4 pt-1">
             <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              Provides agent click-to-call dialing, real-time call telemetry webhooks, automated call logging, and talk-time calculation.
+              Telecallers dial directly on mobile phones with 1-click clipboard copying. ICS provides WhatsApp Business API and India DLT SMS alerts.
             </p>
 
             <div className="rounded-md bg-zinc-50 dark:bg-zinc-900/50 p-3 space-y-2 text-xs font-mono border border-zinc-200 dark:border-zinc-800">
               <div className="flex justify-between">
-                <span className="text-zinc-500">Carrier Protocol:</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">REST + SIP WebRTC</span>
+                <span className="text-zinc-500">Voice Calling Mode:</span>
+                <span className="font-semibold text-emerald-700 dark:text-emerald-400">Manual Mobile Dial (Corporate SIM)</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">Caller ID Trunk:</span>

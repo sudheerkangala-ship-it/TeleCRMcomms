@@ -6,6 +6,7 @@ import Image from 'next/image';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { UserRole } from '@/lib/auth/roles';
 import {
+  LayoutDashboard,
   Users,
   PhoneCall,
   MessageSquare,
@@ -40,7 +41,22 @@ function SidebarContent({ role }: SidebarProps) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
+  const settingsHref =
+    role === 'admin' || role === 'super_admin' ? '/admin/users' : '/admin/merge-queue';
+
   const navigation: NavItem[] = [
+    {
+      title: 'Dashboard',
+      href: '/dashboard',
+      icon: LayoutDashboard,
+      roles: ['admin', 'manager', 'team_lead', 'caller', 'viewer'],
+      children: [
+        { title: 'Overview', href: '/dashboard?tab=overview' },
+        { title: 'Team Operations', href: '/dashboard?tab=teams' },
+        { title: 'Pipeline & Health', href: '/dashboard?tab=health' },
+        { title: 'My Cockpit', href: '/dashboard?tab=cockpit' },
+      ],
+    },
     {
       title: 'Contacts',
       href: '/contacts',
@@ -91,17 +107,15 @@ function SidebarContent({ role }: SidebarProps) {
     },
     {
       title: 'Settings',
-      href: '/admin/settings',
+      href: settingsHref,
       icon: Settings,
       roles: ['admin', 'manager', 'team_lead'],
       children: [
         { title: 'User Management', href: '/admin/users', roles: ['admin'] },
-        { title: 'Calling Teams', href: '/admin/teams', roles: ['admin'] },
         { title: 'Merge Review Queue', href: '/admin/merge-queue', roles: ['admin', 'manager', 'team_lead'] },
         { title: 'Activity & Audit Trail', href: '/admin/audit-log', roles: ['admin'] },
         { title: 'Dispositions Setup', href: '/admin/dispositions', roles: ['admin'] },
         { title: 'Integrations (ICS & Apollo)', href: '/admin/integrations', roles: ['admin'] },
-        { title: 'System Settings', href: '/admin/settings', roles: ['admin'] },
       ],
     },
   ];
@@ -115,7 +129,10 @@ function SidebarContent({ role }: SidebarProps) {
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
     visibleNav.forEach((item) => {
-      const isParentActive = pathname === item.href || pathname.startsWith(item.href + '/');
+      const isParentActive =
+        pathname === item.href ||
+        pathname.startsWith(item.href + '/') ||
+        (item.title === 'Settings' && pathname.startsWith('/admin'));
       const isChildActive = item.children?.some((c) => {
         const pathOnly = c.href.split('?')[0];
         return pathname === pathOnly || (pathOnly !== '/contacts' && pathOnly !== '/calling' && pathname.startsWith(pathOnly));
@@ -128,7 +145,10 @@ function SidebarContent({ role }: SidebarProps) {
   // Whenever pathname changes, keep the active section open
   useEffect(() => {
     visibleNav.forEach((item) => {
-      const isParentActive = pathname === item.href || pathname.startsWith(item.href + '/');
+      const isParentActive =
+        pathname === item.href ||
+        pathname.startsWith(item.href + '/') ||
+        (item.title === 'Settings' && pathname.startsWith('/admin'));
       const isChildActive = item.children?.some((c) => {
         const pathOnly = c.href.split('?')[0];
         return pathname === pathOnly || (pathOnly !== '/contacts' && pathOnly !== '/calling' && pathname.startsWith(pathOnly));
@@ -162,7 +182,7 @@ function SidebarContent({ role }: SidebarProps) {
     setOpenSections(allClosed);
   };
 
-  const homeHref = role === 'viewer' ? '/reports/productivity' : '/contacts';
+  const homeHref = '/dashboard';
 
   return (
     <aside className="w-64 border-r border-[#001f4d] bg-[#00265c] text-blue-100 flex flex-col h-screen select-none shrink-0 shadow-lg">
@@ -211,7 +231,9 @@ function SidebarContent({ role }: SidebarProps) {
           const hasChildren = item.children && item.children.length > 0;
           const isOpen = Boolean(openSections[item.title]);
 
-          const isDirectActive = pathname === item.href;
+          const isDirectActive =
+            pathname === item.href ||
+            (item.title === 'Settings' && pathname.startsWith('/admin'));
           const isChildActive = Boolean(
             item.children?.some((c) => {
               const childPath = c.href.split('?')[0];

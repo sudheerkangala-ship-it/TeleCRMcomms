@@ -377,8 +377,7 @@ export async function getChannelPerformanceReport(): Promise<{
     const waCostPerPos = wa.responses > 0 ? `₹${(waSpend / wa.responses).toFixed(2)}` : '₹0.00';
 
     const callTalkMins = Math.ceil(totalTalkSecs / 60);
-    const callSpend = callTalkMins * 1.10;
-    const callCostPerPos = positiveCalls > 0 ? `₹${(callSpend / positiveCalls).toFixed(2)}` : '₹0.00';
+    const callCostPerPos = '₹0.00 (Corporate SIM)';
 
     const smsData = msgMap['sms'] || { total: 0, delivered: 0, responses: 0 };
     const smsSpend = smsData.total * 0.14;
@@ -403,14 +402,14 @@ export async function getChannelPerformanceReport(): Promise<{
       },
       {
         channel: 'call',
-        label: 'Telecalling (Voice SIP)',
+        label: 'Telecalling (Mobile / CUG SIM)',
         dispatched: totalCalls,
         deliveredOrConnected: connectedCalls,
         successRate: totalCalls > 0 ? Math.round((connectedCalls / totalCalls) * 1000) / 10 : 100,
         responsesOrPositive: positiveCalls,
         responseRate: totalCalls > 0 ? Math.round((positiveCalls / totalCalls) * 1000) / 10 : 0,
-        unitCost: '₹1.10 / min',
-        totalSpend: `₹${callSpend.toFixed(0)}`,
+        unitCost: '₹0.00 (Corporate SIM)',
+        totalSpend: '₹0.00',
         costPerPositive: callCostPerPos,
       },
       {

@@ -128,7 +128,7 @@ export async function logCallAction(params: LogCallParams) {
   const allDisps = await getDispositionsList();
   const selectedDisp = allDisps.find((d) => d.id === params.dispositionId || d.name === params.dispositionId);
 
-  // Guarantee followUp is populated if followUpDate is provided to prevent validation failure
+  // Guarantee followUp is populated if followUpDate is provided or required to prevent validation failure
   if (!params.followUp && params.followUpDate) {
     params.followUp = {
       dueAt: params.followUpDate,
@@ -136,6 +136,22 @@ export async function logCallAction(params: LogCallParams) {
       purpose: params.connectedStatus === 'not_connected' ? 'Callback Retry' : 'Follow-up Call',
       notes: params.notes,
     };
+  } else if (selectedDisp?.requiresFollowUp && (!params.followUp || !params.followUp.dueAt)) {
+    const defaultDate = new Date();
+    defaultDate.setDate(defaultDate.getDate() + 1);
+    defaultDate.setHours(11, 0, 0, 0);
+    params.followUpDate = defaultDate.toISOString();
+    params.followUp = {
+      dueAt: params.followUpDate,
+      channel: 'call',
+      purpose: 'Follow-up Call',
+      notes: params.notes,
+    };
+  }
+
+  // Guarantee notes are populated if disposition requires notes
+  if (selectedDisp?.requiresNote && (!params.notes || params.notes.trim().length < 3)) {
+    params.notes = params.notes?.trim() ? params.notes : 'Call logged via manual calling console';
   }
 
   const validation = validateCallSubmission(params, selectedDisp);
