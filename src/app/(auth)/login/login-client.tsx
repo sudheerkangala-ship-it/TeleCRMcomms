@@ -2,9 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import Image from 'next/image';
-import { loginWithCredentials, loginWithRole } from '@/app/actions/auth-actions';
-import { UserRole } from '@/lib/auth/roles';
-import { Badge } from '@/components/ui/badge';
+import { loginWithCredentials } from '@/app/actions/auth-actions';
 import {
   Shield,
   ArrowRight,
@@ -15,77 +13,14 @@ import {
   Zap,
   AlertCircle,
   Loader2,
-  ChevronDown,
-  Sparkles,
   CheckCircle2,
 } from 'lucide-react';
-
-interface DemoAccount {
-  role: UserRole;
-  name: string;
-  email: string;
-  badge: string;
-  badgeVariant: 'purple' | 'destructive' | 'blue' | 'success' | 'secondary' | 'navy';
-  desc: string;
-}
-
-const DEMO_ACCOUNTS: DemoAccount[] = [
-  {
-    role: 'super_admin',
-    name: 'Sudheer Kangala',
-    email: 'sudheer.kangala@procucev.com',
-    badge: 'Super Admin',
-    badgeVariant: 'purple',
-    desc: 'Unrestricted master access: all 20 permissions, unmasked PII, system controls',
-  },
-  {
-    role: 'admin',
-    name: 'Arjun Mehta',
-    email: 'admin@procucev.com',
-    badge: 'Admin',
-    badgeVariant: 'destructive',
-    desc: 'System operations, users & teams, DLT templates, compliance audit trail',
-  },
-  {
-    role: 'manager',
-    name: 'Priya Sharma',
-    email: 'manager@procucev.com',
-    badge: 'Manager',
-    badgeVariant: 'navy',
-    desc: 'Full 900k contacts visibility, list assignments, campaign launch, data export',
-  },
-  {
-    role: 'team_lead',
-    name: 'Rohan Varma',
-    email: 'teamlead@procucev.com',
-    badge: 'Team Lead',
-    badgeVariant: 'blue',
-    desc: 'North India squad monitoring, live caller queues, team call performance',
-  },
-  {
-    role: 'caller',
-    name: 'Neha Patel',
-    email: 'caller@procucev.com',
-    badge: 'Caller',
-    badgeVariant: 'success',
-    desc: 'Assigned calling work queue, mandatory call dispositions, masked PII',
-  },
-  {
-    role: 'viewer',
-    name: 'Sanjay Gupta',
-    email: 'viewer@procucev.com',
-    badge: 'Viewer',
-    badgeVariant: 'secondary',
-    desc: 'Executive performance dashboards, conversion funnel analytics, zero PII',
-  },
-];
 
 export function LoginClient() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [showSandbox, setShowSandbox] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [quickFilled, setQuickFilled] = useState(false);
 
@@ -110,12 +45,6 @@ export function LoginClient() {
       if (result?.error) {
         setErrorMessage(result.error);
       }
-    });
-  };
-
-  const handleRoleQuickLogin = (role: UserRole) => {
-    startTransition(async () => {
-      await loginWithRole(role);
     });
   };
 
@@ -234,7 +163,7 @@ export function LoginClient() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-500 hover:text-zinc-300 transition-colors"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-zinc-500 hover:text-zinc-300 transition-colors cursor-pointer"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
@@ -274,59 +203,6 @@ export function LoginClient() {
               )}
             </button>
           </form>
-        </div>
-
-        {/* Collapsible Persona Quick Switcher for RBAC Testing */}
-        <div className="rounded-xl border border-zinc-800/80 bg-zinc-900/50 p-4 space-y-3 backdrop-blur">
-          <button
-            type="button"
-            onClick={() => setShowSandbox(!showSandbox)}
-            className="w-full flex items-center justify-between text-left cursor-pointer group"
-          >
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5 text-blue-400" />
-              <span className="text-xs font-semibold text-zinc-300 group-hover:text-white transition-colors">
-                Developer RBAC Sandbox Personas
-              </span>
-              <span className="text-[10px] text-zinc-500 font-mono">({DEMO_ACCOUNTS.length})</span>
-            </div>
-            <ChevronDown
-              className={`w-3.5 h-3.5 text-zinc-500 transition-transform duration-200 ${
-                showSandbox ? 'rotate-180 text-blue-400' : ''
-              }`}
-            />
-          </button>
-
-          {showSandbox && (
-            <div className="pt-2 space-y-2 border-t border-zinc-800/80 animate-in fade-in duration-200">
-              <p className="text-[11px] text-zinc-400 pb-1">
-                Click any role to test Reach with simulated persona permissions:
-              </p>
-              <div className="space-y-1.5">
-                {DEMO_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.role}
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => handleRoleQuickLogin(acc.role)}
-                    className="w-full text-left p-2.5 rounded-lg border border-zinc-800 bg-zinc-950/60 hover:bg-zinc-800/70 hover:border-zinc-700 transition-all flex items-center justify-between group cursor-pointer"
-                  >
-                    <div className="space-y-0.5 truncate mr-2">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-medium text-zinc-200 group-hover:text-blue-300 transition-colors">
-                          {acc.name}
-                        </span>
-                        <Badge variant={acc.badgeVariant}>{acc.badge}</Badge>
-                      </div>
-                      <p className="text-[10px] text-zinc-400 truncate">{acc.desc}</p>
-                      <span className="text-[9px] font-mono text-zinc-500">{acc.email}</span>
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-zinc-600 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" />
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Security and Scale Footer */}

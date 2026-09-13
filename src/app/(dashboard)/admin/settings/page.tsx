@@ -1,6 +1,5 @@
-import { getCurrentUser } from '@/lib/auth/session';
-import { redirect } from 'next/navigation';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { requireRole } from '@/lib/auth/session';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,6 +11,11 @@ import {
   Save,
   Sliders,
   CheckCircle2,
+  Users,
+  Users2,
+  Radio,
+  Activity,
+  SlidersHorizontal,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -21,18 +25,49 @@ export const metadata = {
 };
 
 export default async function AdminSettingsPage() {
-  const currentUser = await getCurrentUser();
-  if (!currentUser) redirect('/login');
-  if (currentUser.role !== 'admin') {
-    return (
-      <div className="p-12 text-center text-zinc-500 text-xs">
-        Only System Administrators have permission to modify system operational policies.
-      </div>
-    );
-  }
+  await requireRole(['admin']);
 
   return (
-    <div className="w-full space-y-3">
+    <div className="w-full space-y-4">
+      {/* Settings Module Quick Tabs */}
+      <div className="flex items-center gap-1.5 border-b border-zinc-200 dark:border-zinc-800 pb-2 overflow-x-auto text-xs">
+        <Link
+          href="/admin/settings"
+          className="px-3 py-1.5 rounded-md bg-[#003882] text-white font-semibold flex items-center gap-1.5 shrink-0"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" />
+          System Policies
+        </Link>
+        <Link
+          href="/admin/users"
+          className="px-3 py-1.5 rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-1.5 shrink-0 transition-colors"
+        >
+          <Users className="w-3.5 h-3.5" />
+          User Management
+        </Link>
+        <Link
+          href="/admin/teams"
+          className="px-3 py-1.5 rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-1.5 shrink-0 transition-colors"
+        >
+          <Users2 className="w-3.5 h-3.5" />
+          Calling Teams
+        </Link>
+        <Link
+          href="/admin/integrations"
+          className="px-3 py-1.5 rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-1.5 shrink-0 transition-colors"
+        >
+          <Radio className="w-3.5 h-3.5" />
+          Integrations
+        </Link>
+        <Link
+          href="/admin/audit-log"
+          className="px-3 py-1.5 rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-1.5 shrink-0 transition-colors"
+        >
+          <Activity className="w-3.5 h-3.5" />
+          Audit Trail
+        </Link>
+      </div>
+
       <div className="flex items-center justify-between gap-2.5">
         <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800">
           Enforced
@@ -56,9 +91,6 @@ export default async function AdminSettingsPage() {
               </div>
               <div>
                 <CardTitle className="text-sm font-semibold">Follow-Up SLA & Escalation Thresholds</CardTitle>
-                <CardDescription className="text-xs">
-                  Automated supervisory alerts when time-sensitive callbacks are missed
-                </CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -112,9 +144,6 @@ export default async function AdminSettingsPage() {
               </div>
               <div>
                 <CardTitle className="text-sm font-semibold">Telecaller Daily Calling Target (KPI)</CardTitle>
-                <CardDescription className="text-xs">
-                  Daily outbound dial goals shown on the caller console status gauge
-                </CardDescription>
               </div>
             </div>
           </CardHeader>
@@ -168,9 +197,6 @@ export default async function AdminSettingsPage() {
               </div>
               <div>
                 <CardTitle className="text-sm font-semibold">Regulatory Compliance & Suppression (TRAI / DLT)</CardTitle>
-                <CardDescription className="text-xs">
-                  Mandatory safeguards for telecalling and outbound communication in India
-                </CardDescription>
               </div>
             </div>
           </CardHeader>

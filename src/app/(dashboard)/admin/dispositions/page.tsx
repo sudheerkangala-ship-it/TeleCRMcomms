@@ -1,6 +1,6 @@
 import { requireRole } from '@/lib/auth/session';
 import { getDispositionsList } from '@/app/actions/calling-actions';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Plus, Check, X, ShieldAlert, Sparkles, AlertCircle } from 'lucide-react';
@@ -19,16 +19,9 @@ export default async function AdminDispositionsPage() {
       </div>
 
       <Card>
-        <CardHeader className="py-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="text-sm">Configured Outcome Dispositions</CardTitle>
-              <CardDescription className="text-xs">
-                Seeded with standard B2B procurement outreach dispositions. Assigned keyboard shortcuts 1 through 9.
-              </CardDescription>
-            </div>
-            <Badge variant="outline">{dispositions.length} Dispositions Total</Badge>
-          </div>
+        <CardHeader className="py-2.5 px-4 flex flex-row items-center justify-between">
+          <span className="text-xs font-medium text-zinc-500 font-mono">Dispositions</span>
+          <Badge variant="outline">{dispositions.length} Dispositions Total</Badge>
         </CardHeader>
 
         <CardContent className="p-0">

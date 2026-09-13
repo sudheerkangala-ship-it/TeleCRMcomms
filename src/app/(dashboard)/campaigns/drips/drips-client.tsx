@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -121,7 +121,6 @@ export function DripsClient({ initialSequences }: DripsClientProps) {
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="text-base font-semibold">{activeSequence.name}</CardTitle>
-                  <CardDescription className="text-xs">{activeSequence.description}</CardDescription>
                 </div>
                 <div className="flex items-center gap-3 font-mono text-xs">
                   <div className="text-right">

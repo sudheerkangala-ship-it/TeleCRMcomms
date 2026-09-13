@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -140,9 +140,6 @@ export function CampaignWizardClient({ templates }: CampaignWizardProps) {
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-sm animate-in fade-in duration-200">
           <CardHeader className="pb-3 border-b border-zinc-200 dark:border-zinc-800">
             <CardTitle className="text-sm font-semibold">1. Campaign Identity & Target Audience</CardTitle>
-            <CardDescription className="text-xs">
-              Define the campaign objective and pick the target contact segment from your database.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 pt-4 text-xs">
             <div>
@@ -204,9 +201,6 @@ export function CampaignWizardClient({ templates }: CampaignWizardProps) {
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-sm animate-in fade-in duration-200">
           <CardHeader className="pb-3 border-b border-zinc-200 dark:border-zinc-800">
             <CardTitle className="text-sm font-semibold">2. Outreach Channel & Template Selection</CardTitle>
-            <CardDescription className="text-xs">
-              Select the communication channel and pre-approved compliant template.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 pt-4 text-xs">
             <div>
@@ -280,9 +274,6 @@ export function CampaignWizardClient({ templates }: CampaignWizardProps) {
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-sm animate-in fade-in duration-200">
           <CardHeader className="pb-3 border-b border-zinc-200 dark:border-zinc-800">
             <CardTitle className="text-sm font-semibold">3. Dispatch Schedule & Carrier Throttle</CardTitle>
-            <CardDescription className="text-xs">
-              Configure dispatch pacing to prevent carrier rate-limit rejections and manage inbound callbacks.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 pt-4 text-xs">
             <div>
@@ -380,9 +371,6 @@ export function CampaignWizardClient({ templates }: CampaignWizardProps) {
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-sm animate-in fade-in duration-200">
           <CardHeader className="pb-3 border-b border-zinc-200 dark:border-zinc-800">
             <CardTitle className="text-sm font-semibold">4. Pre-Flight Compliance & Cost Audit</CardTitle>
-            <CardDescription className="text-xs">
-              Review audience numbers, DND suppression exclusions, and carrier costs before launch.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 pt-4 text-xs">
             <div className="grid grid-cols-3 gap-3">

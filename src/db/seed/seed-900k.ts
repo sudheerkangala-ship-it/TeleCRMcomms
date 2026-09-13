@@ -76,9 +76,7 @@ const TIME_SLOTS = [
 ];
 
 const DEMO_OWNER_IDS = [
-  '11111111-1111-1111-1111-111111111111', // Arjun Mehta (Admin)
-  '33333333-3333-3333-3333-333333333333', // Rohan Varma (Team Lead)
-  '44444444-4444-4444-4444-444444444444', // Neha Patel (Caller)
+  'a0000000-0000-0000-0000-000000000001', // Sudheer Kangala (Super Admin)
 ];
 
 const REMARKS_LIST = [

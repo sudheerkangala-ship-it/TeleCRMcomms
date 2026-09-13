@@ -95,23 +95,7 @@ export async function getCurrentUser(): Promise<AppUser | null> {
     }
   }
 
-  // 2. Check for development / demo role persona cookie (RBAC sandbox testing)
-  if (roleOverride) {
-    const demoUser = DEMO_USERS.find((u) => u.role === roleOverride);
-    if (demoUser) {
-      return {
-        id: demoUser.id,
-        email: demoUser.email,
-        firstName: demoUser.firstName,
-        lastName: demoUser.lastName,
-        role: demoUser.role,
-        teamId: (demoUser as { teamId?: string }).teamId || null,
-        phone: demoUser.phone,
-        avatarUrl: null,
-        isActive: true,
-      };
-    }
-  }
+  // If no valid session cookie is present, user is unauthenticated
 
   // 3. Fallback check for Supabase Auth session if configured
   try {

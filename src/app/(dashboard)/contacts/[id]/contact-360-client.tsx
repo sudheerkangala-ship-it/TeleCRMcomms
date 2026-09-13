@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
   Phone,
@@ -288,9 +288,6 @@ export function Contact360Client({ data, currentUserRole }: Contact360Props) {
                     <ShieldCheck className="w-4 h-4 text-blue-600" />
                     Marketplace Intelligence & Reported State
                   </CardTitle>
-                  <CardDescription className="text-xs">
-                    Information gathered by callers and re-imported CSV updates (not coupled to live DB)
-                  </CardDescription>
                 </div>
 
                 {/* Prominently Highlighted Verification Date */}
@@ -413,9 +410,6 @@ export function Contact360Client({ data, currentUserRole }: Contact360Props) {
                   <History className="w-4 h-4 text-blue-600" />
                   Complete History, Communications & Internal Changes
                 </CardTitle>
-                <CardDescription className="text-xs mt-0.5">
-                  Chronological unified feed of calls, messages, internal changes, and remarks with fast filter chips.
-                </CardDescription>
               </div>
             </CardHeader>
 
@@ -435,11 +429,6 @@ export function Contact360Client({ data, currentUserRole }: Contact360Props) {
           <Card>
             <CardHeader className="pb-3">
               <CardTitle className="text-sm">Action Console</CardTitle>
-              <CardDescription className="text-xs">
-                {activeSideAction
-                  ? `Active Action: ${activeSideAction.toUpperCase()}`
-                  : 'Select an action from the top bar to open side sheet'}
-              </CardDescription>
             </CardHeader>
             <CardContent className="p-4 pt-0 text-xs">
               {activeSideAction === 'call' && (

@@ -159,8 +159,8 @@ export async function getActivityLogs(limit = 50) {
     return [
       {
         id: 'log-1',
-        actorId: '11111111-1111-1111-1111-111111111111',
-        actorRole: 'admin',
+        actorId: 'a0000000-0000-0000-0000-000000000001',
+        actorRole: 'super_admin',
         entityType: 'system',
         entityId: 'seed',
         action: 'system_initialized',

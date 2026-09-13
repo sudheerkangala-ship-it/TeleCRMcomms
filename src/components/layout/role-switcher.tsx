@@ -21,37 +21,37 @@ const ROLES: Array<{
 }> = [
   {
     role: 'super_admin',
-    label: 'Super Admin (Sudheer Kangala)',
+    label: 'Super Admin',
     desc: 'Unrestricted master access: all 20 permissions, unmasked PII, all consoles',
     badgeVariant: 'purple',
   },
   {
     role: 'admin',
-    label: 'Admin (Arjun Mehta)',
+    label: 'Admin View',
     desc: 'Full system control, users, integrations, templates, audit log',
     badgeVariant: 'destructive',
   },
   {
     role: 'manager',
-    label: 'Manager (Priya Sharma)',
+    label: 'Manager View',
     desc: 'Full contact visibility, campaigns, call logs, export',
     badgeVariant: 'purple',
   },
   {
     role: 'team_lead',
-    label: 'Team Lead (Rohan Varma)',
+    label: 'Team Lead View',
     desc: 'Team contacts, assign within team, team reports & call logs',
     badgeVariant: 'blue',
   },
   {
     role: 'caller',
-    label: 'Caller (Neha Patel)',
+    label: 'Caller View',
     desc: 'Only assigned contacts, calling queue, dispositions, masked PII',
     badgeVariant: 'success',
   },
   {
     role: 'viewer',
-    label: 'Viewer (Sanjay Gupta)',
+    label: 'Viewer View',
     desc: 'Read-only aggregate reports & analytics, no contact PII',
     badgeVariant: 'secondary',
   },

@@ -1,9 +1,17 @@
 import { requireRole } from '@/lib/auth/session';
 import { getUsersList, getTeamsList } from '@/app/actions/user-actions';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { UserFormModal } from './user-form-modal';
-import { Mail } from 'lucide-react';
+import {
+  Mail,
+  Users,
+  Users2,
+  Radio,
+  Activity,
+  SlidersHorizontal,
+} from 'lucide-react';
+import Link from 'next/link';
 import { formatDate } from '@/lib/utils';
 
 export default async function AdminUsersPage() {
@@ -20,7 +28,46 @@ export default async function AdminUsersPage() {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-4">
+      {/* Settings Module Quick Tabs */}
+      <div className="flex items-center gap-1.5 border-b border-zinc-200 dark:border-zinc-800 pb-2 overflow-x-auto text-xs">
+        <Link
+          href="/admin/settings"
+          className="px-3 py-1.5 rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-1.5 shrink-0 transition-colors"
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" />
+          System Policies
+        </Link>
+        <Link
+          href="/admin/users"
+          className="px-3 py-1.5 rounded-md bg-[#003882] text-white font-semibold flex items-center gap-1.5 shrink-0"
+        >
+          <Users className="w-3.5 h-3.5" />
+          User Management
+        </Link>
+        <Link
+          href="/admin/teams"
+          className="px-3 py-1.5 rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-1.5 shrink-0 transition-colors"
+        >
+          <Users2 className="w-3.5 h-3.5" />
+          Calling Teams
+        </Link>
+        <Link
+          href="/admin/integrations"
+          className="px-3 py-1.5 rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-1.5 shrink-0 transition-colors"
+        >
+          <Radio className="w-3.5 h-3.5" />
+          Integrations
+        </Link>
+        <Link
+          href="/admin/audit-log"
+          className="px-3 py-1.5 rounded-md text-zinc-600 dark:text-zinc-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 flex items-center gap-1.5 shrink-0 transition-colors"
+        >
+          <Activity className="w-3.5 h-3.5" />
+          Audit Trail
+        </Link>
+      </div>
+
       {/* Header Bar */}
       <div className="flex items-center justify-end">
         <UserFormModal teams={teams} />
@@ -28,13 +75,8 @@ export default async function AdminUsersPage() {
 
       {/* Users Table Card */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between py-3">
-          <div>
-            <CardTitle className="text-sm">Team Members Directory</CardTitle>
-            <CardDescription className="text-xs">
-              {users.length} active registered users in system
-            </CardDescription>
-          </div>
+        <CardHeader className="flex flex-row items-center justify-between py-2.5 px-4">
+          <span className="text-xs font-medium text-zinc-500 font-mono">Team Members</span>
           <Badge variant="outline">{users.length} Users Total</Badge>
         </CardHeader>
 

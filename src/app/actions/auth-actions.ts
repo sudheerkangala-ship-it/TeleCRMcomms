@@ -3,7 +3,6 @@
 import { cookies } from 'next/headers';
 import { UserRole } from '@/lib/auth/roles';
 import { logActivity } from '@/lib/audit/logger';
-import { DEMO_USERS } from '@/db/seed/seed-foundation';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { db } from '@/db';
@@ -81,7 +80,7 @@ export async function loginWithCredentials(
     console.warn('Database error during login, attempting fallback credentials check:', err);
   }
 
-  // 2. Standalone credentials check for Super Admin and demo accounts
+  // 2. Standalone credentials check for Super Admin
   if (!matchedUser) {
     if (cleanEmail === 'sudheer.kangala@procucev.com' && password === 'Procucev@123') {
       matchedUser = {
@@ -92,20 +91,6 @@ export async function loginWithCredentials(
         role: 'super_admin',
         isActive: true,
       };
-    } else {
-      const demoUser = DEMO_USERS.find(
-        (u) => u.email.toLowerCase() === cleanEmail
-      );
-      if (demoUser && (password === 'Procucev@123' || password === 'admin@123' || password === 'password123')) {
-        matchedUser = {
-          id: demoUser.id,
-          email: demoUser.email,
-          firstName: demoUser.firstName,
-          lastName: demoUser.lastName,
-          role: demoUser.role,
-          isActive: demoUser.isActive,
-        };
-      }
     }
   }
 
@@ -166,7 +151,7 @@ export async function loginWithCredentials(
 }
 
 /**
- * Switch active role in sandbox mode.
+ * Switch active role preview for Super Admin.
  */
 export async function switchActiveRole(role: UserRole) {
   const cookieStore = await cookies();
@@ -177,72 +162,7 @@ export async function switchActiveRole(role: UserRole) {
     maxAge: 60 * 60 * 24 * 7, // 7 days
   });
 
-  const demoUser = DEMO_USERS.find((u) => u.role === role);
-  if (demoUser) {
-    try {
-      await logActivity({
-        actorId: demoUser.id,
-        actorRole: role,
-        entityType: 'user',
-        entityId: demoUser.id,
-        action: 'login',
-        afterData: { switchedToRole: role, email: demoUser.email },
-        source: 'ui',
-      });
-    } catch {
-      // Ignore logging failure in dev/offline
-    }
-  }
-
   revalidatePath('/', 'layout');
-}
-
-/**
- * Fast login with role persona for developer RBAC sandbox testing.
- */
-export async function loginWithRole(role: UserRole) {
-  const demoUser = DEMO_USERS.find((u) => u.role === role) || DEMO_USERS[0];
-
-  const sessionToken = createSessionToken({
-    userId: demoUser.id,
-    email: demoUser.email,
-    role: demoUser.role,
-    firstName: demoUser.firstName,
-    lastName: demoUser.lastName,
-  });
-
-  const cookieStore = await cookies();
-  cookieStore.set('reach_session', sessionToken, {
-    path: '/',
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    maxAge: 60 * 60 * 24 * 7,
-  });
-
-  cookieStore.set('reach_active_role', role, {
-    path: '/',
-    httpOnly: false,
-    sameSite: 'lax',
-    maxAge: 60 * 60 * 24 * 7,
-  });
-
-  try {
-    await logActivity({
-      actorId: demoUser.id,
-      actorRole: role,
-      entityType: 'user',
-      entityId: demoUser.id,
-      action: 'login',
-      afterData: { switchedToRole: role, email: demoUser.email, method: 'persona' },
-      source: 'ui',
-    });
-  } catch {
-    // Ignore logging error
-  }
-
-  revalidatePath('/', 'layout');
-  redirect(role === 'viewer' ? '/reports' : '/contacts');
 }
 
 /**
@@ -250,7 +170,8 @@ export async function loginWithRole(role: UserRole) {
  */
 export async function clearSession() {
   const cookieStore = await cookies();
-  cookieStore.delete('reach_session');
-  cookieStore.delete('reach_active_role');
+  cookieStore.delete({ name: 'reach_session', path: '/' });
+  cookieStore.delete({ name: 'reach_active_role', path: '/' });
+  revalidatePath('/', 'layout');
   redirect('/login');
 }

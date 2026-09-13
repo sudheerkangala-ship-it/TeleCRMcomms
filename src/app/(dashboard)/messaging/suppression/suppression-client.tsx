@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -280,9 +280,6 @@ export function SuppressionClient({
           <Card className="w-full max-w-md border-zinc-200 dark:border-zinc-800 shadow-2xl">
             <CardHeader className="pb-3 border-b border-zinc-200 dark:border-zinc-800">
               <CardTitle className="text-base font-semibold">Add Destination to Suppression List</CardTitle>
-              <CardDescription className="text-xs">
-                Immediately blocks all outbound attempts to this phone number or email address.
-              </CardDescription>
             </CardHeader>
             <form onSubmit={handleAddSubmit}>
               <CardContent className="space-y-3 pt-4 text-xs">

@@ -1,6 +1,5 @@
-import { getCurrentUser } from '@/lib/auth/session';
-import { redirect } from 'next/navigation';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { requireRole } from '@/lib/auth/session';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,15 +22,7 @@ export const metadata = {
 };
 
 export default async function AdminIntegrationsPage() {
-  const currentUser = await getCurrentUser();
-  if (!currentUser) redirect('/login');
-  if (currentUser.role !== 'admin') {
-    return (
-      <div className="p-12 text-center text-zinc-500 text-xs">
-        Only System Administrators have permission to manage telephony and external carrier integrations.
-      </div>
-    );
-  }
+  await requireRole(['admin']);
 
   const isIcsConfigured = Boolean(process.env.ICS_AUTH_TOKEN && process.env.ICS_AUTH_TOKEN !== 'mock-ics-token');
   const isApolloConfigured = Boolean(process.env.APOLLO_API_KEY);
@@ -72,9 +63,6 @@ export default async function AdminIntegrationsPage() {
                 </div>
                 <div>
                   <CardTitle className="text-base font-semibold">ICS Telephony Voice Gateway</CardTitle>
-                  <CardDescription className="text-xs">
-                    Primary Outbound SIP Trunk, Click-to-Call & WebRTC Telephony
-                  </CardDescription>
                 </div>
               </div>
               <Badge
@@ -136,9 +124,6 @@ export default async function AdminIntegrationsPage() {
                 </div>
                 <div>
                   <CardTitle className="text-base font-semibold">Apollo.io B2B Enrichment</CardTitle>
-                  <CardDescription className="text-xs">
-                    Automated Buyer & Seller Company Intelligence & Phone Discovery
-                  </CardDescription>
                 </div>
               </div>
               <Badge

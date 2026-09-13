@@ -1,6 +1,6 @@
 import { getCurrentUser } from '@/lib/auth/session';
 import { getContactsPaginated } from '@/app/actions/contact-actions';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { PhoneCall, Play } from 'lucide-react';
@@ -16,48 +16,30 @@ export default async function CallingQueuePage() {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-base font-bold text-zinc-900 dark:text-zinc-100 flex items-center gap-2">
-            My Work Queue
-          </h1>
-          <p className="text-xs text-zinc-500">
-            Prioritized outreach contacts queued for your active calling session
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {currentUser.role !== 'viewer' && (
-            <Link href="/calling/logs">
-              <Button
-                variant="outline"
-                className="text-xs font-semibold flex items-center gap-1.5 h-8 px-3.5 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 shadow-sm"
-              >
-                <PhoneCall className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                Call Logs
-              </Button>
-            </Link>
-          )}
-          <Link href="/calling">
-            <Button className="bg-[#FF4D00] hover:bg-[#E04400] text-white text-xs font-semibold flex items-center gap-2 h-8 px-3.5 shadow-sm">
-              <Play className="w-3.5 h-3.5" />
-              Start Calling Session
+      <div className="flex items-center justify-end gap-2">
+        {currentUser.role !== 'viewer' && (
+          <Link href="/calling/logs">
+            <Button
+              variant="outline"
+              className="text-xs font-semibold flex items-center gap-1.5 h-8 px-3.5 border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-200 shadow-sm"
+            >
+              <PhoneCall className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              Call Logs
             </Button>
           </Link>
-        </div>
+        )}
+        <Link href="/calling">
+          <Button className="bg-[#FF4D00] hover:bg-[#E04400] text-white text-xs font-semibold flex items-center gap-2 h-8 px-3.5 shadow-sm">
+            <Play className="w-3.5 h-3.5" />
+            Start Calling Session
+          </Button>
+        </Link>
       </div>
 
       <Card>
-        <CardHeader className="py-3">
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="text-sm">Active Queue Priorities</CardTitle>
-              <CardDescription className="text-xs">
-                {contactsData.items.length} prioritized contacts assigned to your queue
-              </CardDescription>
-            </div>
-            <Badge variant="blue">Queue Active</Badge>
-          </div>
+        <CardHeader className="py-2.5 px-4 flex flex-row items-center justify-between">
+          <span className="text-xs font-medium text-zinc-500 font-mono">Queue ({contactsData.items.length})</span>
+          <Badge variant="blue">Queue Active</Badge>
         </CardHeader>
 
         <CardContent className="p-0">

@@ -90,12 +90,12 @@ function SidebarContent({ role }: SidebarProps) {
       ],
     },
     {
-      title: 'Admin Console',
-      href: '/admin',
+      title: 'Settings',
+      href: '/admin/settings',
       icon: Settings,
       roles: ['admin', 'manager', 'team_lead'],
       children: [
-        { title: 'Users & Permissions', href: '/admin/users', roles: ['admin'] },
+        { title: 'User Management', href: '/admin/users', roles: ['admin'] },
         { title: 'Calling Teams', href: '/admin/teams', roles: ['admin'] },
         { title: 'Merge Review Queue', href: '/admin/merge-queue', roles: ['admin', 'manager', 'team_lead'] },
         { title: 'Activity & Audit Trail', href: '/admin/audit-log', roles: ['admin'] },

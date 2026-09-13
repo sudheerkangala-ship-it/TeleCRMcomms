@@ -1,6 +1,6 @@
 import { requireRole } from '@/lib/auth/session';
 import { getActivityLogs } from '@/app/actions/user-actions';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Activity, Shield, Terminal, Clock, Globe } from 'lucide-react';
 import { formatDate } from '@/lib/utils';
@@ -19,11 +19,8 @@ export default async function AdminAuditLogPage() {
       </div>
 
       <Card>
-        <CardHeader className="py-3">
-          <CardTitle className="text-sm">Activity Records</CardTitle>
-          <CardDescription className="text-xs">
-            Every entry captures actor id, role, state before/after, origin source, and client IP
-          </CardDescription>
+        <CardHeader className="py-2.5 px-4 flex flex-row items-center justify-between">
+          <span className="text-xs font-medium text-zinc-500 font-mono">Activity Log</span>
         </CardHeader>
 
         <CardContent className="p-0">

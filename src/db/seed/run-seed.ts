@@ -3,12 +3,10 @@ dotenv.config({ path: '.env.local' });
 dotenv.config();
 
 async function main() {
-  console.log('--- Starting Database Seeding on Neon PostgreSQL ---');
+  console.log('--- Starting Database Foundation Seeding on Neon PostgreSQL ---');
   const { seedFoundation } = await import('./seed-foundation');
-  const { seedContactsBatch } = await import('./seed-900k');
   await seedFoundation();
-  await seedContactsBatch(150);
-  console.log('--- Database Seeding Completed Successfully ---');
+  console.log('--- Database Foundation Seeding Completed Successfully ---');
   process.exit(0);
 }
 

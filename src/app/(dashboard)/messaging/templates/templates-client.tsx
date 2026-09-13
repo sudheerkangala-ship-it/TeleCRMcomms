@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -243,9 +243,6 @@ export function TemplatesClient({ initialTemplates, currentUserRole }: Templates
                         {tmpl.channel}
                       </Badge>
                     </div>
-                    <CardDescription className="text-[11px] text-zinc-500 capitalize mt-0.5 font-mono">
-                      Category: {tmpl.category.replace('_', ' ')}
-                    </CardDescription>
                   </div>
 
                   <Badge
@@ -355,9 +352,6 @@ export function TemplatesClient({ initialTemplates, currentUserRole }: Templates
           <Card className="w-full max-w-xl max-h-[90vh] overflow-y-auto border-zinc-200 dark:border-zinc-800 shadow-2xl">
             <CardHeader className="pb-3 border-b border-zinc-200 dark:border-zinc-800">
               <CardTitle className="text-base font-semibold">Register New Communication Template</CardTitle>
-              <CardDescription className="text-xs">
-                Submit templates for DLT regulatory registration (SMS) or WhatsApp Business approval.
-              </CardDescription>
             </CardHeader>
             <form onSubmit={handleCreateSubmit}>
               <CardContent className="space-y-4 pt-4 text-xs">

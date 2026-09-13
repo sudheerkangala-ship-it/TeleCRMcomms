@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -108,9 +108,6 @@ export function DeliveryHealthClient({ metrics }: DeliveryHealthClientProps) {
       <Card className="border-zinc-200 dark:border-zinc-800 shadow-sm">
         <CardHeader className="pb-2 border-b border-zinc-200 dark:border-zinc-800">
           <CardTitle className="text-sm font-semibold">Channel Reliability Breakdown</CardTitle>
-          <CardDescription className="text-xs">
-            24-hour performance comparisons between WhatsApp, SMS, and Email carrier pipes.
-          </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">
@@ -171,9 +168,6 @@ export function DeliveryHealthClient({ metrics }: DeliveryHealthClientProps) {
       <Card className="border-zinc-200 dark:border-zinc-800 shadow-sm">
         <CardHeader className="pb-2 border-b border-zinc-200 dark:border-zinc-800">
           <CardTitle className="text-sm font-semibold">Common Telco Rejection Codes & Remediation</CardTitle>
-          <CardDescription className="text-xs">
-            Diagnostics reported by Indian telecom operators (Jio, Airtel, Vi, BSNL) and automated remedies.
-          </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">

@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -44,9 +44,6 @@ export function ChannelsClient({ channels, topChannelByRoi }: ChannelsClientProp
               <div className="flex items-start justify-between">
                 <div>
                   <CardTitle className="text-sm font-semibold">{ch.label}</CardTitle>
-                  <CardDescription className="text-[11px] font-mono mt-0.5">
-                    Unit Cost: {ch.unitCost}
-                  </CardDescription>
                 </div>
                 <Badge
                   variant="outline"
@@ -99,9 +96,6 @@ export function ChannelsClient({ channels, topChannelByRoi }: ChannelsClientProp
       <Card className="border-zinc-200 dark:border-zinc-800 shadow-sm">
         <CardHeader className="pb-3 border-b border-zinc-200 dark:border-zinc-800">
           <CardTitle className="text-sm font-semibold">Comparative Channel Unit Economics</CardTitle>
-          <CardDescription className="text-xs">
-            Direct operational comparison of carrier expenses against trade lead generation efficiency.
-          </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           <div className="overflow-x-auto">

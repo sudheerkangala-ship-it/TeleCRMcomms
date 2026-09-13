@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import {
   Upload,
@@ -170,9 +170,6 @@ Sunita Rao,Director,Chennai Fasteners Limited,9820099001,sunita@chennaifasteners
         <Card>
           <CardHeader>
             <CardTitle>Upload B2B Contacts File</CardTitle>
-            <CardDescription>
-              Upload up to 200 MB of CSV or XLSX data. Streamed in 1,000-row chunks with Indian E.164 normalization and deduplication.
-            </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
             <div className="border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-xl p-10 text-center space-y-4 hover:border-blue-500 transition-colors">
@@ -182,9 +179,6 @@ Sunita Rao,Director,Chennai Fasteners Limited,9820099001,sunita@chennaifasteners
               <div className="space-y-1">
                 <p className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">
                   Select CSV or XLSX file from your computer
-                </p>
-                <p className="text-xs text-zinc-500">
-                  Supports up to 200MB file size, processed asynchronously via background queue
                 </p>
               </div>
 
@@ -218,10 +212,7 @@ Sunita Rao,Director,Chennai Fasteners Limited,9820099001,sunita@chennaifasteners
       {step === 2 && (
         <Card>
           <CardHeader className="flex flex-row items-center justify-between">
-            <div>
-              <CardTitle>Map Columns & Ingestion Rules</CardTitle>
-              <CardDescription>File: {fileName} ({headers.length} headers detected)</CardDescription>
-            </div>
+            <CardTitle>Map Columns & Ingestion Rules</CardTitle>
             <Button variant="outline" size="sm" onClick={() => setStep(1)}>
               Back
             </Button>
@@ -419,9 +410,6 @@ Sunita Rao,Director,Chennai Fasteners Limited,9820099001,sunita@chennaifasteners
               <CheckCircle2 className="w-5 h-5 text-emerald-600" />
               <CardTitle>Ingestion Completed</CardTitle>
             </div>
-            <CardDescription>
-              Batch ID: <span className="font-mono">{importSummary.batchId}</span>
-            </CardDescription>
           </CardHeader>
 
           <CardContent className="space-y-6">
