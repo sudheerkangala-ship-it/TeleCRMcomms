@@ -20,6 +20,12 @@ const ROLES: Array<{
   badgeVariant: 'destructive' | 'purple' | 'blue' | 'success' | 'secondary';
 }> = [
   {
+    role: 'super_admin',
+    label: 'Super Admin (Sudheer Kangala)',
+    desc: 'Unrestricted master access: all 20 permissions, unmasked PII, all consoles',
+    badgeVariant: 'purple',
+  },
+  {
     role: 'admin',
     label: 'Admin (Arjun Mehta)',
     desc: 'Full system control, users, integrations, templates, audit log',

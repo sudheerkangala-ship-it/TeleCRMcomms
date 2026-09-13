@@ -1,4 +1,4 @@
-export type UserRole = 'admin' | 'manager' | 'team_lead' | 'caller' | 'viewer';
+export type UserRole = 'super_admin' | 'admin' | 'manager' | 'team_lead' | 'caller' | 'viewer';
 
 export type Permission =
   | 'manage_users'
@@ -23,6 +23,28 @@ export type Permission =
   | 'view_audit_log';
 
 export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
+  super_admin: [
+    'manage_users',
+    'manage_teams',
+    'manage_integrations',
+    'manage_dlt_templates',
+    'manage_dispositions',
+    'manage_settings',
+    'view_all_contacts',
+    'view_team_contacts',
+    'view_assigned_contacts',
+    'export_contacts',
+    'delete_contacts',
+    'assign_contacts',
+    'create_campaigns',
+    'execute_campaigns',
+    'make_calls',
+    'view_unmasked_pii',
+    'view_all_reports',
+    'view_team_reports',
+    'view_own_reports',
+    'view_audit_log',
+  ],
   admin: [
     'manage_users',
     'manage_teams',
@@ -83,6 +105,7 @@ export const ROLE_PERMISSIONS: Record<UserRole, Permission[]> = {
 };
 
 export function hasPermission(role: UserRole, permission: Permission): boolean {
+  if (role === 'super_admin') return true;
   const permissions = ROLE_PERMISSIONS[role] || [];
   return permissions.includes(permission);
 }
@@ -92,7 +115,7 @@ export function hasPermission(role: UserRole, permission: Permission): boolean {
  */
 export function maskPhoneNumber(phone: string | null | undefined, role: UserRole): string {
   if (!phone) return '';
-  if (role === 'admin' || role === 'manager' || role === 'team_lead') {
+  if (role === 'super_admin' || role === 'admin' || role === 'manager' || role === 'team_lead') {
     return phone;
   }
 

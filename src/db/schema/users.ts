@@ -2,6 +2,7 @@ import { pgTable, uuid, varchar, text, boolean, timestamp, pgEnum } from 'drizzl
 import { relations } from 'drizzle-orm';
 
 export const userRoleEnum = pgEnum('user_role', [
+  'super_admin',
   'admin',
   'manager',
   'team_lead',
@@ -24,6 +25,8 @@ export const users = pgTable('users', {
   firstName: varchar('first_name', { length: 100 }).notNull(),
   lastName: varchar('last_name', { length: 100 }).notNull(),
   role: userRoleEnum('role').default('caller').notNull(),
+  passwordHash: varchar('password_hash', { length: 255 }),
+  passwordSalt: varchar('password_salt', { length: 255 }),
   teamId: uuid('team_id').references(() => teams.id, { onDelete: 'set null' }),
   phone: varchar('phone', { length: 20 }),
   avatarUrl: text('avatar_url'),

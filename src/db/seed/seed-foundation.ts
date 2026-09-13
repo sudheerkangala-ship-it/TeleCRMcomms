@@ -160,6 +160,15 @@ export const DEMO_TEAMS = [
 
 export const DEMO_USERS = [
   {
+    id: 'a0000000-0000-0000-0000-000000000001',
+    email: 'sudheer.kangala@procucev.com',
+    firstName: 'Sudheer',
+    lastName: 'Kangala',
+    role: 'super_admin' as const,
+    phone: '+919820000001',
+    isActive: true,
+  },
+  {
     id: '11111111-1111-1111-1111-111111111111',
     email: 'admin@procucev.com',
     firstName: 'Arjun',

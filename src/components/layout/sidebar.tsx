@@ -106,8 +106,10 @@ function SidebarContent({ role }: SidebarProps) {
     },
   ];
 
-  // Filter items by role
-  const visibleNav = navigation.filter((item) => !item.roles || item.roles.includes(role));
+  // Filter items by role (super_admin has full access to everything)
+  const visibleNav = navigation.filter(
+    (item) => role === 'super_admin' || !item.roles || item.roles.includes(role)
+  );
 
   // Initialize open sections: automatically expand sections that match current path
   const [openSections, setOpenSections] = useState<Record<string, boolean>>(() => {
@@ -273,7 +275,7 @@ function SidebarContent({ role }: SidebarProps) {
                 >
                   <div className="ml-4 pl-2.5 border-l border-blue-400/20 space-y-0.5 py-0.5">
                     {item.children!
-                      .filter((c) => !c.roles || c.roles.includes(role))
+                      .filter((c) => role === 'super_admin' || !c.roles || c.roles.includes(role))
                       .map((sub) => {
                         const [subPath, subQuery] = sub.href.split('?');
                         let isSubActive = false;
