@@ -15,8 +15,10 @@ import { formatDate } from '@/lib/utils';
 
 export default async function AdminTeamsPage() {
   await requireRole(['admin', 'manager']);
-  const teams = await getTeamsList();
-  const users = await getUsersList();
+  const [teams, users] = await Promise.all([
+    getTeamsList(),
+    getUsersList(),
+  ]);
 
   return (
     <div className="space-y-4">

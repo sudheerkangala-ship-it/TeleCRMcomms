@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { createClient } from '../supabase/server';
@@ -20,7 +21,7 @@ export interface AppUser {
   isActive: boolean;
 }
 
-export async function getCurrentUser(): Promise<AppUser | null> {
+export const getCurrentUser = cache(async function getCurrentUser(): Promise<AppUser | null> {
   let sessionCookie: string | undefined;
   let roleOverride: UserRole | undefined;
 
@@ -97,41 +98,44 @@ export async function getCurrentUser(): Promise<AppUser | null> {
 
   // If no valid session cookie is present, user is unauthenticated
 
-  // 3. Fallback check for Supabase Auth session if configured
-  try {
-    const supabase = await createClient();
-    const {
-      data: { user: authUser },
-    } = await supabase.auth.getUser();
+  // 3. Fallback check for Supabase Auth session if configured (skip if mock or empty)
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+  if (supabaseUrl && !supabaseUrl.includes('mock-reach')) {
+    try {
+      const supabase = await createClient();
+      const {
+        data: { user: authUser },
+      } = await supabase.auth.getUser();
 
-    if (authUser) {
-      const [userProfile] = await db
-        .select()
-        .from(users)
-        .where(eq(users.id, authUser.id))
-        .limit(1);
+      if (authUser) {
+        const [userProfile] = await db
+          .select()
+          .from(users)
+          .where(eq(users.id, authUser.id))
+          .limit(1);
 
-      if (userProfile && userProfile.isActive) {
-        return {
-          id: userProfile.id,
-          email: userProfile.email,
-          firstName: userProfile.firstName,
-          lastName: userProfile.lastName,
-          role: roleOverride || (userProfile.role as UserRole),
-          teamId: userProfile.teamId,
-          phone: userProfile.phone,
-          avatarUrl: userProfile.avatarUrl,
-          isActive: userProfile.isActive,
-        };
+        if (userProfile && userProfile.isActive) {
+          return {
+            id: userProfile.id,
+            email: userProfile.email,
+            firstName: userProfile.firstName,
+            lastName: userProfile.lastName,
+            role: roleOverride || (userProfile.role as UserRole),
+            teamId: userProfile.teamId,
+            phone: userProfile.phone,
+            avatarUrl: userProfile.avatarUrl,
+            isActive: userProfile.isActive,
+          };
+        }
       }
+    } catch {
+      // Supabase auth not configured or unreachable
     }
-  } catch {
-    // Supabase auth not configured or unreachable
   }
 
   // Unauthenticated - redirect to /login
   return null;
-}
+});
 
 export async function requireUser(): Promise<AppUser> {
   const user = await getCurrentUser();

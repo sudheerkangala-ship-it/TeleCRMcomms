@@ -1,9 +1,8 @@
 import { getCurrentUser } from '@/lib/auth/session';
 import { Sidebar } from '@/components/layout/sidebar';
 import { Header } from '@/components/layout/header';
+import { NavProgressBar } from '@/components/layout/nav-progress';
 import { redirect } from 'next/navigation';
-
-export const dynamic = 'force-dynamic';
 
 export default async function DashboardLayout({
   children,
@@ -18,6 +17,9 @@ export default async function DashboardLayout({
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-zinc-50 dark:bg-zinc-950 font-sans antialiased text-zinc-900 dark:text-zinc-100">
+      {/* Top Route Navigation Bar */}
+      <NavProgressBar />
+
       {/* Persistent Left Sidebar */}
       <Sidebar role={user.role} />
 

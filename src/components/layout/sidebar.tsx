@@ -79,7 +79,7 @@ function SidebarContent({ role }: SidebarProps) {
     },
     {
       title: 'Reports & Analytics',
-      href: '/reports',
+      href: '/reports/productivity',
       icon: BarChart3,
       roles: ['admin', 'manager', 'team_lead', 'caller', 'viewer'],
       children: [
@@ -162,13 +162,13 @@ function SidebarContent({ role }: SidebarProps) {
     setOpenSections(allClosed);
   };
 
-  const homeHref = role === 'viewer' ? '/reports' : '/contacts';
+  const homeHref = role === 'viewer' ? '/reports/productivity' : '/contacts';
 
   return (
     <aside className="w-64 border-r border-[#001f4d] bg-[#00265c] text-blue-100 flex flex-col h-screen select-none shrink-0 shadow-lg">
       {/* Brand Header with Original Procucev Logo */}
       <div className="h-16 px-4 border-b border-[#003882]/50 flex items-center bg-[#001d47]">
-        <Link href={homeHref} className="flex items-center group py-1">
+        <Link href={homeHref} prefetch={true} className="flex items-center group py-1">
           {/* Logo container with clean white background for authentic contrast */}
           <div className="bg-white rounded-md px-3 py-1.5 flex items-center justify-center shadow-sm border border-zinc-200/50">
             <Image
@@ -235,6 +235,12 @@ function SidebarContent({ role }: SidebarProps) {
                 {/* Main Link / Nav Trigger */}
                 <Link
                   href={item.href}
+                  prefetch={true}
+                  onClick={() => {
+                    if (hasChildren && !isOpen) {
+                      setOpenSections((prev) => ({ ...prev, [item.title]: true }));
+                    }
+                  }}
                   className="flex items-center gap-2 truncate flex-1"
                 >
                   <Icon
@@ -299,6 +305,7 @@ function SidebarContent({ role }: SidebarProps) {
                           <Link
                             key={sub.title}
                             href={sub.href}
+                            prefetch={true}
                             className={`flex items-center justify-between px-2 py-1 rounded text-[11px] transition-colors group ${
                               isSubActive
                                 ? 'text-white font-semibold bg-[#FF4D00]/20 border border-[#FF4D00]/30'

@@ -16,8 +16,10 @@ export default async function ContactsPage() {
     );
   }
 
-  const result = await getContactsPaginated({ limit: 50 });
-  const allUsers = await getUsersList();
+  const [result, allUsers] = await Promise.all([
+    getContactsPaginated({ limit: 50 }),
+    getUsersList(),
+  ]);
   const callers = allUsers
     .filter((u) => u.role === 'caller' || u.role === 'team_lead')
     .map((u) => ({ id: u.id, name: `${u.firstName} ${u.lastName}` }));

@@ -17,8 +17,10 @@ import { formatDate } from '@/lib/utils';
 
 export default async function AdminUsersPage() {
   const currentUser = await requireRole(['admin']);
-  const users = await getUsersList();
-  const teams = await getTeamsList();
+  const [users, teams] = await Promise.all([
+    getUsersList(),
+    getTeamsList(),
+  ]);
 
   const roleVariants: Record<string, 'destructive' | 'purple' | 'blue' | 'success' | 'secondary'> = {
     admin: 'destructive',

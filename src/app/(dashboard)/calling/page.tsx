@@ -16,8 +16,10 @@ export default async function CallingPage() {
     );
   }
 
-  const dispositions = await getDispositionsList();
-  const contactsData = await getContactsPaginated({ limit: 20 });
+  const [dispositions, contactsData] = await Promise.all([
+    getDispositionsList(),
+    getContactsPaginated({ limit: 20 }),
+  ]);
 
   // Map to queue contacts
   const queueContacts = contactsData.items.map((c) => ({
