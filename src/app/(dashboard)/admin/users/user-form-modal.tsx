@@ -25,6 +25,7 @@ export function UserFormModal({ teams }: UserFormModalProps) {
       role: formData.get('role') as string,
       teamId: (formData.get('teamId') as string) || null,
       phone: (formData.get('phone') as string) || null,
+      password: (formData.get('password') as string) || undefined,
     };
 
     startTransition(async () => {
@@ -155,6 +156,21 @@ export function UserFormModal({ teams }: UserFormModalProps) {
                   placeholder="+91 98200 12345"
                   className="w-full px-3 py-1.5 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 focus:ring-1 focus:ring-blue-500 outline-none font-mono"
                 />
+              </div>
+
+              <div>
+                <label className="block text-zinc-700 dark:text-zinc-300 font-medium mb-1">
+                  Initial Password (Optional)
+                </label>
+                <input
+                  name="password"
+                  type="password"
+                  placeholder="Min. 6 characters (e.g. Welcome@123)"
+                  className="w-full px-3 py-1.5 rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 focus:ring-1 focus:ring-blue-500 outline-none"
+                />
+                <span className="text-[11px] text-zinc-400 mt-1 block">
+                  Assign credentials now so the user can immediately log in.
+                </span>
               </div>
 
               <div className="pt-2 flex justify-end gap-2 border-t border-zinc-100 dark:border-zinc-800">

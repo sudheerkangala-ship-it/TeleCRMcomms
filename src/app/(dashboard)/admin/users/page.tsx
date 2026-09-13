@@ -3,6 +3,7 @@ import { getUsersList, getTeamsList } from '@/app/actions/user-actions';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { UserFormModal } from './user-form-modal';
+import { UserRowActions } from './user-row-actions';
 import {
   Mail,
   Users,
@@ -15,7 +16,7 @@ import Link from 'next/link';
 import { formatDate } from '@/lib/utils';
 
 export default async function AdminUsersPage() {
-  await requireRole(['admin']);
+  const currentUser = await requireRole(['admin']);
   const users = await getUsersList();
   const teams = await getTeamsList();
 
@@ -92,12 +93,13 @@ export default async function AdminUsersPage() {
                   <th className="py-2.5 px-4">Phone</th>
                   <th className="py-2.5 px-4">Status</th>
                   <th className="py-2.5 px-4">Created</th>
+                  <th className="py-2.5 px-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800/60 font-sans">
                 {users.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-12 text-center text-zinc-500 text-xs">
+                    <td colSpan={8} className="py-12 text-center text-zinc-500 text-xs">
                       No registered users found. Create your first team member using the button above.
                     </td>
                   </tr>
@@ -142,6 +144,14 @@ export default async function AdminUsersPage() {
                         </td>
                         <td className="py-3 px-4 text-zinc-500 whitespace-nowrap">
                           {formatDate(u.createdAt)}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          <UserRowActions
+                            user={u}
+                            teams={teams}
+                            currentUserId={currentUser.id}
+                            isCurrentUserSuperAdmin={currentUser.role === 'super_admin'}
+                          />
                         </td>
                       </tr>
                     );
