@@ -9,7 +9,7 @@ import {
   contacts,
   users,
 } from '@/db/schema';
-import { eq, and, desc, asc, sql, or, inArray, like, ilike } from 'drizzle-orm';
+import { eq, and, desc, asc, sql, or, inArray, like, ilike, gte } from 'drizzle-orm';
 import { getCurrentUser, requireRole } from '@/lib/auth/session';
 import { logActivity } from '@/lib/audit/logger';
 import { multiChannelDispatcher } from '@/lib/integrations/messaging/adapter';
@@ -347,7 +347,7 @@ export async function getDeliveryHealthMetrics(): Promise<DeliveryHealthMetrics>
         status: messages.status,
       })
       .from(messages)
-      .where(sql`${messages.createdAt} >= ${twentyFourHoursAgo}`);
+      .where(gte(messages.createdAt, twentyFourHoursAgo));
 
     const total = msgs.length;
     const delivered = msgs.filter((m) => m.status === 'delivered' || m.status === 'read').length;

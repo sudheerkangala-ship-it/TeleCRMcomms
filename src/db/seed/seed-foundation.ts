@@ -1,5 +1,5 @@
 import { db } from '../index';
-import { users, teams, dispositions, systemSettings } from '../schema';
+import { users, teams, dispositions, systemSettings, templates } from '../schema';
 import { eq } from 'drizzle-orm';
 
 export const INITIAL_DISPOSITIONS = [
@@ -259,5 +259,44 @@ export async function seedFoundation() {
       .onConflictDoNothing({ target: systemSettings.key });
   }
 
+  console.log('Seeding templates...');
+  const initialTemplates = [
+    {
+      name: 'WhatsApp Intro & Catalog',
+      channel: 'whatsapp' as const,
+      category: 'Introduction',
+      body: 'Namaste {{name}}, thanks for speaking with us at Procucev. Here is our official catalogue of certified industrial suppliers: https://procucev.com/catalog. Reply to this message to raise an instant RFQ.',
+      approvalStatus: 'approved' as const,
+      active: true,
+      createdBy: '11111111-1111-1111-1111-111111111111',
+    },
+    {
+      name: 'Post-Call Follow-up SMS',
+      channel: 'sms' as const,
+      category: 'Follow-up',
+      body: 'Hi {{name}}, we have scheduled your supplier consultation for {{date}} at {{time}}. - Team Procucev',
+      dltTemplateId: '1007161234567890123',
+      dltSenderId: 'PRCUCV',
+      approvalStatus: 'approved' as const,
+      active: true,
+      createdBy: '11111111-1111-1111-1111-111111111111',
+    },
+    {
+      name: 'RFQ Match Notification Email',
+      channel: 'email' as const,
+      category: 'RFQ',
+      subject: 'New Verified Buyer Match for {{company}}',
+      body: 'Hello {{name}},\n\nA new procurement requirement matching your product specifications has been posted on Procucev B2B Portal.\n\nLog in now to submit your commercial quotation: https://procucev.com/portal/rfq',
+      approvalStatus: 'approved' as const,
+      active: true,
+      createdBy: '11111111-1111-1111-1111-111111111111',
+    },
+  ];
+
+  for (const tpl of initialTemplates) {
+    await db.insert(templates).values(tpl).onConflictDoNothing();
+  }
+
   console.log('Foundation seed completed successfully!');
 }
+

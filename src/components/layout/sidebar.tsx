@@ -59,7 +59,6 @@ function SidebarContent({ role }: SidebarProps) {
         { title: 'Live Calling Console', href: '/calling' },
         { title: 'My Work Queue', href: '/calling/queue' },
         { title: 'All Follow-ups', href: '/follow-ups' },
-        { title: "Today's Pending Callbacks", href: '/follow-ups?filter=today' },
       ],
     },
     {
@@ -77,10 +76,6 @@ function SidebarContent({ role }: SidebarProps) {
       href: '/delivery-health',
       icon: Activity,
       roles: ['admin', 'manager'],
-      children: [
-        { title: 'Health Overview', href: '/delivery-health' },
-        { title: 'Provider Status & Logs', href: '/delivery-health?view=logs' },
-      ],
     },
     {
       title: 'Reports & Analytics',

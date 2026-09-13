@@ -1,6 +1,12 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import * as dotenv from 'dotenv';
 import * as schema from './schema';
+
+if (!process.env.DATABASE_URL) {
+  dotenv.config({ path: '.env.local' });
+  dotenv.config();
+}
 
 const connectionString =
   process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5432/postgres';
