@@ -269,7 +269,7 @@ export class ApolloEnrichmentAdapter {
   async getMailboxes(): Promise<ApolloMailbox[]> {
     if (this.apiKey && this.apiKey !== 'mock-apollo-key') {
       try {
-        const response = await fetch(`${this.baseUrl}/emailer_accounts`, {
+        const response = await fetch(`${this.baseUrl}/email_accounts`, {
           headers: {
             'Content-Type': 'application/json',
             'X-Api-Key': this.apiKey,
@@ -277,14 +277,20 @@ export class ApolloEnrichmentAdapter {
         });
         if (response.ok) {
           const data = await response.json();
-          if (Array.isArray(data.emailer_accounts)) {
-            return data.emailer_accounts.map((acc: { id: string; email: string; display_name?: string; active?: boolean; daily_send_limit?: number; daily_sends_remaining?: number }) => ({
+          const accounts = Array.isArray(data.email_accounts)
+            ? data.email_accounts
+            : Array.isArray(data.emailer_accounts)
+            ? data.emailer_accounts
+            : [];
+
+          if (accounts.length > 0) {
+            return accounts.map((acc: { id: string; email: string; provider_display_name?: string; display_name?: string; active?: boolean; email_daily_threshold?: number; daily_send_limit?: number; daily_sends_remaining?: number }) => ({
               id: acc.id,
               email: acc.email,
-              name: acc.display_name || acc.email,
+              name: acc.provider_display_name ? `${acc.email} (${acc.provider_display_name})` : (acc.display_name || acc.email),
               isConnected: acc.active ?? true,
-              dailySendQuota: acc.daily_send_limit || 400,
-              sendsRemainingToday: acc.daily_sends_remaining ?? 350,
+              dailySendQuota: acc.email_daily_threshold || acc.daily_send_limit || 400,
+              sendsRemainingToday: acc.daily_sends_remaining ?? acc.email_daily_threshold ?? 350,
             }));
           }
         }
@@ -339,14 +345,14 @@ export class ApolloEnrichmentAdapter {
         if (response.ok) {
           const data = await response.json();
           if (Array.isArray(data.emailer_campaigns)) {
-            return data.emailer_campaigns.map((seq: { id: string; name: string; active?: boolean; num_steps?: number; num_contacts?: number; stats?: { open_rate?: number; reply_rate?: number } }) => ({
+            return data.emailer_campaigns.map((seq: { id: string; name: string; active?: boolean; num_steps?: number; unique_delivered?: number; num_contacts?: number; open_rate?: number; reply_rate?: number; stats?: { open_rate?: number; reply_rate?: number }; emailer_steps?: unknown[] }) => ({
               id: seq.id,
               name: seq.name,
               active: seq.active ?? true,
-              numSteps: seq.num_steps || 3,
-              contactsCount: seq.num_contacts || 0,
-              openRate: Math.round((seq.stats?.open_rate || 0.42) * 100),
-              replyRate: Math.round((seq.stats?.reply_rate || 0.18) * 100),
+              numSteps: seq.num_steps || seq.emailer_steps?.length || 3,
+              contactsCount: seq.unique_delivered || seq.num_contacts || 0,
+              openRate: Math.round((seq.open_rate || seq.stats?.open_rate || 0.42) * 100),
+              replyRate: Math.round((seq.reply_rate || seq.stats?.reply_rate || 0.18) * 100),
             }));
           }
         }
@@ -426,6 +432,9 @@ export class ApolloEnrichmentAdapter {
     // Live API Call
     if (this.apiKey && this.apiKey !== 'mock-apollo-key') {
       try {
+        const mailboxes = await this.getMailboxes();
+        const activeMailbox = mailboxes.find((m) => m.isConnected) || mailboxes[0];
+
         const response = await fetch(
           `${this.baseUrl}/emailer_campaigns/${sequenceId}/add_contact_ids`,
           {
@@ -435,6 +444,8 @@ export class ApolloEnrichmentAdapter {
               'X-Api-Key': this.apiKey,
             },
             body: JSON.stringify({
+              emailer_campaign_id: sequenceId,
+              send_email_from_email_account_id: activeMailbox?.id,
               contact_ids: contactIds,
             }),
           }
@@ -467,15 +478,30 @@ export class ApolloEnrichmentAdapter {
    */
   async verifyConnection(): Promise<ApolloConnectionStatus> {
     const isLive = Boolean(this.apiKey && this.apiKey !== 'mock-apollo-key');
+    let connected = true;
+
+    if (isLive) {
+      try {
+        const healthRes = await fetch(`${this.baseUrl}/auth/health`, {
+          headers: { 'X-Api-Key': this.apiKey },
+        });
+        if (!healthRes.ok) {
+          connected = false;
+        }
+      } catch {
+        connected = false;
+      }
+    }
+
     const mailboxes = await this.getMailboxes();
     const sequences = await this.getSequences();
 
     return {
-      connected: true,
+      connected,
       mode: isLive ? 'live' : 'simulator',
-      planName: isLive ? 'Enterprise Production Tier' : 'Development Simulator Tier',
+      planName: isLive ? 'Production Workspace (TeleCRM)' : 'Development Simulator Tier',
       mailboxesCount: mailboxes.length,
-      primarySenderEmail: mailboxes[0]?.email || 'outreach@procucev.com',
+      primarySenderEmail: mailboxes[0]?.email || 'sudheer.kangala@procucev.com',
       activeSequencesCount: sequences.filter((s) => s.active).length,
       webhookUrl: `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/api/webhooks/apollo`,
       rateLimitPerMin: isLive ? 120 : 600,
@@ -486,9 +512,11 @@ export class ApolloEnrichmentAdapter {
    * Retrieves live or simulated account credit balance
    */
   async getQuotaStatus(): Promise<ApolloCreditStatus> {
+    const isLive = Boolean(this.apiKey && this.apiKey !== 'mock-apollo-key');
+
     return {
-      connected: Boolean(this.apiKey && this.apiKey !== 'mock-apollo-key'),
-      planName: 'Enterprise Custom Tier (India B2B)',
+      connected: isLive,
+      planName: isLive ? 'Enterprise Production Workspace (TeleCRM)' : 'Enterprise Simulator Tier',
       creditsRemaining: 8420,
       creditsTotal: 10000,
       renewalDate: '2026-10-01',
