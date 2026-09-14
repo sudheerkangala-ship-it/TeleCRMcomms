@@ -16,13 +16,13 @@ export function TabTeams({ data }: TabTeamsProps) {
   const { reshmaBuyers, govardhanSellers, internsTeam, leaderboard } = data;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {/* 1. THREE TEAMS OPERATIONAL CARDS */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
         {/* TEAM 1: RESHMA'S BUYERS TEAM */}
         <Card className="border-blue-200 dark:border-blue-900/60 shadow-xs relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1 bg-blue-600" />
-          <CardHeader className="pb-3 border-b border-zinc-100 dark:border-zinc-800">
+          <CardHeader className="pb-2 border-b border-zinc-100 dark:border-zinc-800">
             <div className="flex items-start justify-between">
               <div>
                 <div className="flex items-center gap-2">
@@ -43,7 +43,7 @@ export function TabTeams({ data }: TabTeamsProps) {
             </div>
           </CardHeader>
 
-          <CardContent className="p-4 space-y-3 text-xs">
+          <CardContent className="p-3 space-y-2 text-xs">
             <div className="grid grid-cols-2 gap-2.5">
               <div className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-100 dark:border-zinc-800">
                 <span className="text-[10px] text-zinc-400 block font-medium">Contacts Handled</span>
@@ -85,7 +85,7 @@ export function TabTeams({ data }: TabTeamsProps) {
         {/* TEAM 2: GOVARDHAN'S SELLERS & QUOTATION TEAM */}
         <Card className="border-indigo-200 dark:border-indigo-900/60 shadow-xs relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1 bg-indigo-600" />
-          <CardHeader className="pb-3 border-b border-zinc-100 dark:border-zinc-800">
+          <CardHeader className="pb-2 border-b border-zinc-100 dark:border-zinc-800">
             <div className="flex items-start justify-between">
               <div>
                 <div className="flex items-center gap-2">
@@ -106,7 +106,7 @@ export function TabTeams({ data }: TabTeamsProps) {
             </div>
           </CardHeader>
 
-          <CardContent className="p-4 space-y-3 text-xs">
+          <CardContent className="p-3 space-y-2 text-xs">
             <div className="grid grid-cols-2 gap-2.5">
               <div className="p-2.5 rounded-lg bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-100 dark:border-zinc-800">
                 <span className="text-[10px] text-zinc-400 block font-medium">Contacts Handled</span>
@@ -137,7 +137,7 @@ export function TabTeams({ data }: TabTeamsProps) {
                 </span>
               </div>
               <Link href="/calling/queue">
-                <Button size="sm" variant="outline" className="h-7 text-[11px] px-2">
+                <Button size="sm" variant="outline" className="h-6 text-[11px] px-2">
                   RFQ Queue
                 </Button>
               </Link>
@@ -148,7 +148,7 @@ export function TabTeams({ data }: TabTeamsProps) {
         {/* TEAM 3: INTERNS TEAM (3 SUB-QUEUES) */}
         <Card className="border-emerald-200 dark:border-emerald-900/60 shadow-xs relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1 bg-emerald-600" />
-          <CardHeader className="pb-3 border-b border-zinc-100 dark:border-zinc-800">
+          <CardHeader className="pb-2 border-b border-zinc-100 dark:border-zinc-800">
             <div className="flex items-start justify-between">
               <div>
                 <div className="flex items-center gap-2">
@@ -169,7 +169,7 @@ export function TabTeams({ data }: TabTeamsProps) {
             </div>
           </CardHeader>
 
-          <CardContent className="p-3.5 space-y-2.5 text-xs">
+          <CardContent className="p-3 space-y-2 text-xs">
             {/* Sub-team 1 */}
             <div className="p-2 rounded-md bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 flex items-center justify-between">
               <div>
@@ -220,7 +220,7 @@ export function TabTeams({ data }: TabTeamsProps) {
 
       {/* 2. AGENT PRODUCTIVITY LEADERBOARD */}
       <Card className="border-zinc-200 dark:border-zinc-800 shadow-sm">
-        <CardHeader className="pb-3 border-b border-zinc-100 dark:border-zinc-800">
+        <CardHeader className="pb-2 border-b border-zinc-100 dark:border-zinc-800">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Award className="w-4 h-4 text-amber-500" />
@@ -239,26 +239,26 @@ export function TabTeams({ data }: TabTeamsProps) {
             <table className="w-full text-xs text-left border-collapse">
               <thead>
                 <tr className="border-b border-zinc-200 dark:border-zinc-800 bg-zinc-50/75 dark:bg-zinc-900/50 text-zinc-500 font-mono uppercase text-[10px]">
-                  <th className="py-2.5 px-4">Rank & Agent</th>
-                  <th className="py-2.5 px-4">Team</th>
-                  <th className="py-2.5 px-4 font-mono text-right">Contacts Handled</th>
-                  <th className="py-2.5 px-4 font-mono text-right">Connected</th>
-                  <th className="py-2.5 px-4 font-mono text-right">Connect Rate</th>
-                  <th className="py-2.5 px-4 font-mono text-right">Positive</th>
-                  <th className="py-2.5 px-4 text-right">Daily Target Attainment</th>
+                  <th className="py-2 px-3">Rank & Agent</th>
+                  <th className="py-2 px-3">Team</th>
+                  <th className="py-2 px-3 font-mono text-right">Contacts Handled</th>
+                  <th className="py-2 px-3 font-mono text-right">Connected</th>
+                  <th className="py-2 px-3 font-mono text-right">Connect Rate</th>
+                  <th className="py-2 px-3 font-mono text-right">Positive</th>
+                  <th className="py-2 px-3 text-right">Daily Target Attainment</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-200 dark:divide-zinc-800">
                 {leaderboard.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="py-8 text-center text-zinc-400 text-xs">
+                    <td colSpan={7} className="py-6 text-center text-zinc-400 text-xs">
                       No agent activity logged in this time window.
                     </td>
                   </tr>
                 ) : (
                   leaderboard.map((agent, index) => (
                     <tr key={agent.id} className="hover:bg-zinc-50/50 dark:hover:bg-zinc-900/30 transition-colors">
-                      <td className="py-3 px-4 flex items-center gap-2.5">
+                      <td className="py-2 px-3 flex items-center gap-2.5">
                         <span
                           className={`w-5 h-5 rounded-full flex items-center justify-center font-bold text-[10px] font-mono ${
                             index === 0
@@ -282,29 +282,29 @@ export function TabTeams({ data }: TabTeamsProps) {
                         </div>
                       </td>
 
-                      <td className="py-3 px-4">
+                      <td className="py-2 px-3">
                         <Badge variant="outline" className="text-[10px] font-normal">
                           {agent.teamName}
                         </Badge>
                       </td>
 
-                      <td className="py-3 px-4 font-mono font-bold text-right text-zinc-900 dark:text-zinc-100">
+                      <td className="py-2 px-3 font-mono font-bold text-right text-zinc-900 dark:text-zinc-100">
                         {agent.contactsHandled}
                       </td>
 
-                      <td className="py-3 px-4 font-mono text-right text-emerald-600 dark:text-emerald-400 font-medium">
+                      <td className="py-2 px-3 font-mono text-right text-emerald-600 dark:text-emerald-400 font-medium">
                         {agent.contactsConnected}
                       </td>
 
-                      <td className="py-3 px-4 font-mono text-right text-zinc-700 dark:text-zinc-300">
+                      <td className="py-2 px-3 font-mono text-right text-zinc-700 dark:text-zinc-300">
                         {agent.connectRate}%
                       </td>
 
-                      <td className="py-3 px-4 font-mono text-right text-purple-600 dark:text-purple-400 font-medium">
+                      <td className="py-2 px-3 font-mono text-right text-purple-600 dark:text-purple-400 font-medium">
                         {agent.positiveCount}
                       </td>
 
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-2 px-3 text-right">
                         <div className="flex items-center justify-end gap-2">
                           <div className="w-20 bg-zinc-100 dark:bg-zinc-800 rounded-full h-1.5 overflow-hidden">
                             <div

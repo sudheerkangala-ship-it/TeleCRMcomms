@@ -27,12 +27,12 @@ export function TabOverview({ data, dateRange }: TabOverviewProps) {
   const { kpis, funnel, recentActivity } = data;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {/* 1. TOP KPI RIBBON (6 Metric Cards) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
         {/* Handled */}
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <CardContent className="p-3.5 space-y-1">
+          <CardContent className="p-2.5 space-y-0.5">
             <div className="flex items-center justify-between text-zinc-500 text-[11px] font-medium">
               <span>Contacts Handled</span>
               <PhoneCall className="w-3.5 h-3.5 text-blue-500" />
@@ -48,7 +48,7 @@ export function TabOverview({ data, dateRange }: TabOverviewProps) {
 
         {/* Connect Rate */}
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <CardContent className="p-3.5 space-y-1">
+          <CardContent className="p-2.5 space-y-0.5">
             <div className="flex items-center justify-between text-zinc-500 text-[11px] font-medium">
               <span>Connect Rate</span>
               <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
@@ -64,7 +64,7 @@ export function TabOverview({ data, dateRange }: TabOverviewProps) {
 
         {/* Buyers Registered */}
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <CardContent className="p-3.5 space-y-1">
+          <CardContent className="p-2.5 space-y-0.5">
             <div className="flex items-center justify-between text-zinc-500 text-[11px] font-medium">
               <span>Buyers Registered</span>
               <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
@@ -80,7 +80,7 @@ export function TabOverview({ data, dateRange }: TabOverviewProps) {
 
         {/* RFQs Raised */}
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs">
-          <CardContent className="p-3.5 space-y-1">
+          <CardContent className="p-2.5 space-y-0.5">
             <div className="flex items-center justify-between text-zinc-500 text-[11px] font-medium">
               <span>RFQs Raised</span>
               <FileText className="w-3.5 h-3.5 text-purple-600" />
@@ -96,7 +96,7 @@ export function TabOverview({ data, dateRange }: TabOverviewProps) {
 
         {/* ₹7,500 Subscriptions */}
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-xs bg-emerald-50/20 dark:bg-emerald-950/10 border-emerald-200 dark:border-emerald-900/40">
-          <CardContent className="p-3.5 space-y-1">
+          <CardContent className="p-2.5 space-y-0.5">
             <div className="flex items-center justify-between text-emerald-800 dark:text-emerald-300 text-[11px] font-medium">
               <span>Subscriptions</span>
               <DollarSign className="w-3.5 h-3.5 text-emerald-600" />
@@ -116,7 +116,7 @@ export function TabOverview({ data, dateRange }: TabOverviewProps) {
             ? 'border-amber-300 dark:border-amber-800/80 bg-amber-50/30 dark:bg-amber-950/20'
             : 'border-zinc-200 dark:border-zinc-800'
         }`}>
-          <CardContent className="p-3.5 space-y-1">
+          <CardContent className="p-2.5 space-y-0.5">
             <div className="flex items-center justify-between text-amber-800 dark:text-amber-300 text-[11px] font-medium">
               <span>Overdue Follow-ups</span>
               <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
@@ -134,10 +134,10 @@ export function TabOverview({ data, dateRange }: TabOverviewProps) {
       </div>
 
       {/* 2. MIDNIGHT HANDOFF NOTIFICATION STRIP */}
-      <div className="p-3 rounded-lg bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
-            <RefreshCw className="w-3.5 h-3.5 animate-spin-slow" />
+      <div className="p-2.5 rounded-lg bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2">
+          <div className="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <RefreshCw className="w-3 h-3 animate-spin-slow" />
           </div>
           <div>
             <span className="font-bold text-zinc-900 dark:text-zinc-100">
@@ -154,7 +154,7 @@ export function TabOverview({ data, dateRange }: TabOverviewProps) {
             {kpis.midnightHandoffsToday} leads transferred today
           </Badge>
           <Link href="/calling/queue">
-            <Button size="sm" variant="outline" className="h-7 text-[11px] px-2.5">
+            <Button size="sm" variant="outline" className="h-6 text-[11px] px-2">
               View Govardhan Queue
             </Button>
           </Link>
@@ -162,10 +162,10 @@ export function TabOverview({ data, dateRange }: TabOverviewProps) {
       </div>
 
       {/* 3. MAIN GRID: CONVERSION FUNNEL & LIVE RECENT ACTIVITY */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
         {/* FUNNEL CARD (7 COLS) */}
         <Card className="lg:col-span-7 border-zinc-200 dark:border-zinc-800 shadow-sm">
-          <CardHeader className="pb-3 border-b border-zinc-100 dark:border-zinc-800">
+          <CardHeader className="pb-2 border-b border-zinc-100 dark:border-zinc-800">
             <div className="flex items-center justify-between">
               <CardTitle className="text-sm font-bold flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-blue-600" />
@@ -177,7 +177,7 @@ export function TabOverview({ data, dateRange }: TabOverviewProps) {
             </div>
           </CardHeader>
 
-          <CardContent className="p-4 space-y-3.5">
+          <CardContent className="p-3 space-y-2.5">
             {funnel.map((item, idx) => {
               const maxCount = funnel[0]?.count || 1;
               const barWidth = Math.max(8, Math.round((item.count / maxCount) * 100));

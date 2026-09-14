@@ -29,18 +29,7 @@ export default async function DashboardPage() {
   ]);
 
   return (
-    <div className="p-4 sm:p-6 space-y-4 max-w-7xl mx-auto w-full">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-50">
-            Operations Command Center
-          </h1>
-          <p className="text-xs text-zinc-500 mt-0.5">
-            Real-time outreach pulse, team throughput, milestone conversions, and follow-up discipline.
-          </p>
-        </div>
-      </div>
-
+    <div className="w-full space-y-2.5 pb-4">
       <Suspense fallback={
         <div className="p-12 text-center text-sm text-zinc-400 animate-pulse">
           Loading command center metrics...

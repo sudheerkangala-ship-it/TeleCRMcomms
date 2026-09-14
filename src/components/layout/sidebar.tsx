@@ -50,21 +50,12 @@ function SidebarContent({ role }: SidebarProps) {
       href: '/dashboard',
       icon: LayoutDashboard,
       roles: ['admin', 'manager', 'team_lead', 'caller', 'viewer'],
-      children: [
-        { title: 'Overview', href: '/dashboard?tab=overview' },
-        { title: 'Team Operations', href: '/dashboard?tab=teams' },
-        { title: 'Pipeline & Health', href: '/dashboard?tab=health' },
-        { title: 'My Cockpit', href: '/dashboard?tab=cockpit' },
-      ],
     },
     {
-      title: 'Contacts',
+      title: 'Contacts Grid',
       href: '/contacts',
       icon: Users,
       roles: ['admin', 'manager', 'team_lead', 'caller'],
-      children: [
-        { title: 'Contacts Grid', href: '/contacts' },
-      ],
     },
     {
       title: 'Calling Console',
@@ -233,6 +224,7 @@ function SidebarContent({ role }: SidebarProps) {
 
           const isDirectActive =
             pathname === item.href ||
+            (item.href !== '/dashboard' && pathname.startsWith(item.href + '/')) ||
             (item.title === 'Settings' && pathname.startsWith('/admin'));
           const isChildActive = Boolean(
             item.children?.some((c) => {
