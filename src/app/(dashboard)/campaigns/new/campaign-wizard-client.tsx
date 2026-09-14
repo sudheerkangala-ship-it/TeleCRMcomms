@@ -18,6 +18,7 @@ import {
   MessageSquare,
   Mail,
   Building2,
+  Sparkles,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { DltTemplateRule, MessageChannel } from '@/lib/messaging/types';
@@ -45,6 +46,7 @@ export function CampaignWizardClient({ templates }: CampaignWizardProps) {
   const [objective, setObjective] = useState('Drive volume inquiries for structural steel and polymer inventory');
   const [selectedSegmentId, setSelectedSegmentId] = useState('seg-1');
   const [selectedChannel, setSelectedChannel] = useState<'sms' | 'whatsapp' | 'email' | 'call'>('sms');
+  const [apolloSequenceId, setApolloSequenceId] = useState('direct_blast');
   const [selectedTemplateId, setSelectedTemplateId] = useState(templates[0]?.id || '');
   const [scheduleType, setScheduleType] = useState<'immediate' | 'scheduled'>('immediate');
   const [scheduledAt, setScheduledAt] = useState('');
@@ -85,9 +87,14 @@ export function CampaignWizardClient({ templates }: CampaignWizardProps) {
   const handleLaunch = () => {
     startTransition(async () => {
       try {
+        const finalObjective =
+          selectedChannel === 'email' && apolloSequenceId !== 'direct_blast'
+            ? `${objective.trim()} [Apollo Sequence: ${apolloSequenceId}]`
+            : objective.trim();
+
         const res = await createCampaignAction({
           name: name.trim(),
-          objective: objective.trim(),
+          objective: finalObjective,
           channels: [selectedChannel],
           segmentId: selectedSegmentId,
           templateId: selectedTemplateId || undefined,
@@ -212,7 +219,7 @@ export function CampaignWizardClient({ templates }: CampaignWizardProps) {
                   { id: 'sms', label: 'DLT SMS', icon: MessageSquare, desc: 'Header: PRCUEV' },
                   { id: 'whatsapp', label: 'WhatsApp', icon: MessageSquare, desc: 'Verified Business' },
                   { id: 'call', label: 'Calling Blast', icon: PhoneCall, desc: 'Telecalling Queue' },
-                  { id: 'email', label: 'Email', icon: Mail, desc: 'HTML + Plain text' },
+                  { id: 'email', label: 'Email', icon: Mail, desc: 'Apollo.io Engine' },
                 ].map((ch) => (
                   <div
                     key={ch.id}
@@ -230,6 +237,31 @@ export function CampaignWizardClient({ templates }: CampaignWizardProps) {
                 ))}
               </div>
             </div>
+
+            {selectedChannel === 'email' && (
+              <div className="p-3 bg-purple-50 dark:bg-purple-950/40 rounded-lg border border-purple-200 dark:border-purple-800 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-purple-900 dark:text-purple-200 flex items-center gap-1.5 text-xs">
+                    <Sparkles className="h-3.5 w-3.5 text-purple-600" />
+                    Apollo.io Sequence Mapping
+                  </span>
+                  <Badge variant="outline" className="text-[10px] font-mono bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-300">
+                    Mailbox: outreach@procucev.com
+                  </Badge>
+                </div>
+                <select
+                  value={apolloSequenceId}
+                  onChange={(e) => setApolloSequenceId(e.target.value)}
+                  className="w-full p-2 text-xs bg-white dark:bg-zinc-800 border border-purple-300 dark:border-purple-700 rounded-md font-mono"
+                >
+                  <option value="direct_blast">Apollo Direct Blast (Single Outbound Dispatch)</option>
+                  <option value="seq_cold_steel_onboarding">Apollo Sequence: Industrial Steel Buyers (3-Step Drip)</option>
+                  <option value="seq_chemical_discovery">Apollo Sequence: Chemical Manufacturers (4-Step Drip)</option>
+                  <option value="seq_auto_component_rfq">Apollo Sequence: Auto Component Qualification (3-Step Drip)</option>
+                  <option value="seq_high_volume_rfq">Apollo Sequence: High-Volume RFQ Blast (2-Step Drip)</option>
+                </select>
+              </div>
+            )}
 
             <div>
               <label className="font-semibold text-zinc-700 dark:text-zinc-300 block mb-1">

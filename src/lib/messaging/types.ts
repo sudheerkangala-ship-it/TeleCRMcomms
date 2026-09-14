@@ -44,9 +44,11 @@ export interface SendMessageParams {
   channel: MessageChannel;
   toAddress: string;
   templateId?: string;
+  subject?: string;
   body: string;
   variables?: Record<string, string>;
   campaignId?: string;
+  fromIdentity?: string;
 }
 
 export interface SendMessageResult {

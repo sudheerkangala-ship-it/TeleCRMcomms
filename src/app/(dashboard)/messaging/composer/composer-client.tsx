@@ -145,6 +145,7 @@ export function ComposerClient({
           channel: selectedChannel,
           toAddress: customToAddress.trim(),
           templateId: selectedTemplateId || undefined,
+          subject: selectedChannel === 'email' ? emailSubject : undefined,
           body: messageBody,
           variables: variableValues,
         });
@@ -247,6 +248,18 @@ export function ComposerClient({
               </div>
             </CardHeader>
             <CardContent className="space-y-4 pt-4 text-xs">
+              {selectedChannel === 'email' && (
+                <div className="flex items-center justify-between p-2.5 rounded-md bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800 text-[11px] text-purple-900 dark:text-purple-200">
+                  <div className="flex items-center gap-2">
+                    <Sparkles className="w-3.5 h-3.5 text-purple-600" />
+                    <span>Outbound Gateway: <strong>Apollo.io Emailer Mailbox</strong></span>
+                  </div>
+                  <Badge variant="outline" className="text-[10px] font-mono bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-300">
+                    outreach@procucev.com
+                  </Badge>
+                </div>
+              )}
+
               {/* Recipient Selection */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>

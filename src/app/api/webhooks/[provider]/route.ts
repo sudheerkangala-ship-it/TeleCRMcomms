@@ -21,27 +21,53 @@ export async function POST(
   const { provider } = await params;
 
   try {
-    const body: InboundWebhookPayload = await request.json();
+    const rawBody: any = await request.json();
 
-    if (!body || !body.eventType) {
+    if (!rawBody) {
       return NextResponse.json(
-        { error: 'Malformed webhook: eventType is required' },
+        { error: 'Malformed webhook: payload is required' },
         { status: 400 }
       );
     }
 
-    const eventId = crypto.randomUUID();
-    const eventTime = body.timestamp ? new Date(body.timestamp) : new Date();
+    // Normalize event type across ICS and Apollo webhook formats
+    const eventTypeRaw = String(rawBody.eventType || rawBody.event || rawBody.type || '').toLowerCase();
+    let normalizedEventType: 'sent' | 'delivered' | 'read' | 'failed' | 'bounced' | 'opt_out' = 'delivered';
+
+    if (eventTypeRaw === 'email_opened' || eventTypeRaw === 'opened' || eventTypeRaw === 'read') {
+      normalizedEventType = 'read';
+    } else if (eventTypeRaw === 'email_replied' || eventTypeRaw === 'replied') {
+      normalizedEventType = 'read';
+    } else if (eventTypeRaw === 'email_bounced' || eventTypeRaw === 'bounced') {
+      normalizedEventType = 'bounced';
+    } else if (eventTypeRaw === 'unsubscribed' || eventTypeRaw === 'opt_out' || eventTypeRaw === 'complaint') {
+      normalizedEventType = 'opt_out';
+    } else if (eventTypeRaw === 'email_delivered' || eventTypeRaw === 'delivered') {
+      normalizedEventType = 'delivered';
+    } else if (eventTypeRaw === 'email_sent' || eventTypeRaw === 'sent') {
+      normalizedEventType = 'sent';
+    } else if (eventTypeRaw === 'failed' || eventTypeRaw === 'dropped') {
+      normalizedEventType = 'failed';
+    }
+
+    const providerMessageId =
+      rawBody.providerMessageId || rawBody.emailer_message_id || rawBody.message_id || rawBody.id;
+    const recipient =
+      rawBody.recipient || rawBody.contact_email || rawBody.to_email || rawBody.to || rawBody.email;
+    const channel = rawBody.channel || (provider === 'apollo' ? 'email' : undefined);
+
+    const eventId = rawBody.event_id || crypto.randomUUID();
+    const eventTime = rawBody.timestamp ? new Date(rawBody.timestamp) : new Date();
 
     // 1. Locate corresponding message record
-    let targetMessageId = body.messageId;
+    let targetMessageId = rawBody.messageId;
 
-    if (!targetMessageId && body.providerMessageId) {
+    if (!targetMessageId && providerMessageId) {
       try {
         const found = await db
           .select({ id: messages.id, contactId: messages.contactId })
           .from(messages)
-          .where(eq(messages.providerMessageId, body.providerMessageId))
+          .where(eq(messages.providerMessageId, providerMessageId))
           .limit(1);
 
         if (found.length > 0) {
@@ -57,17 +83,20 @@ export async function POST(
       try {
         const updateFields: Record<string, unknown> = {};
 
-        if (body.eventType === 'delivered') {
+        if (normalizedEventType === 'delivered') {
           updateFields.status = 'delivered';
           updateFields.deliveredAt = eventTime;
-        } else if (body.eventType === 'read') {
+        } else if (normalizedEventType === 'read') {
           updateFields.status = 'read';
           updateFields.readAt = eventTime;
-        } else if (body.eventType === 'failed' || body.eventType === 'bounced') {
-          updateFields.status = body.eventType === 'bounced' ? 'bounced' : 'failed';
+          if (eventTypeRaw.includes('reply')) {
+            updateFields.repliedAt = eventTime;
+          }
+        } else if (normalizedEventType === 'failed' || normalizedEventType === 'bounced') {
+          updateFields.status = normalizedEventType === 'bounced' ? 'bounced' : 'failed';
           updateFields.failedAt = eventTime;
-          updateFields.errorCode = body.errorCode || 'DELIVERY_FAILURE';
-          updateFields.errorMessage = body.errorMessage || 'Carrier reported failure';
+          updateFields.errorCode = rawBody.errorCode || (normalizedEventType === 'bounced' ? 'EMAIL_BOUNCE' : 'DELIVERY_FAILURE');
+          updateFields.errorMessage = rawBody.errorMessage || 'Apollo/Carrier reported delivery failure';
         }
 
         if (Object.keys(updateFields).length > 0) {
@@ -81,8 +110,8 @@ export async function POST(
         await db.insert(messageEvents).values({
           id: eventId,
           messageId: targetMessageId,
-          eventType: body.eventType,
-          rawPayload: body as any,
+          eventType: eventTypeRaw || normalizedEventType,
+          rawPayload: rawBody,
           providerTimestamp: eventTime,
           receivedAt: new Date(),
         });
@@ -93,27 +122,35 @@ export async function POST(
 
     // 4. Automated Hard-Bounce or Opt-out Suppression Registration
     if (
-      (body.eventType === 'bounced' || body.eventType === 'opt_out') &&
-      body.recipient
+      (normalizedEventType === 'bounced' || normalizedEventType === 'opt_out') &&
+      recipient
     ) {
       try {
-        const reason = body.eventType === 'bounced' ? 'bounce_hard' : 'user_opt_out';
+        const reason = normalizedEventType === 'bounced' ? 'bounce_hard' : 'user_opt_out';
+        const suppressedChannel = channel || (recipient.includes('@') ? 'email' : 'all');
         await db
           .insert(suppressionList)
           .values({
             id: crypto.randomUUID(),
-            value: body.recipient.trim(),
-            channel: body.channel || 'all',
+            value: recipient.trim().toLowerCase(),
+            channel: suppressedChannel as any,
             reason,
             addedAt: new Date(),
           })
           .onConflictDoNothing();
 
-        // Update contact isDnd if phone
-        await db
-          .update(contacts)
-          .set({ isDnd: true })
-          .where(eq(contacts.primaryPhone, body.recipient.trim()));
+        // Mark contact DND if email or phone matches
+        if (recipient.includes('@')) {
+          await db
+            .update(contacts)
+            .set({ isDnd: true })
+            .where(eq(contacts.primaryEmail, recipient.trim()));
+        } else {
+          await db
+            .update(contacts)
+            .set({ isDnd: true })
+            .where(eq(contacts.primaryPhone, recipient.trim()));
+        }
       } catch (err) {
         console.warn('Auto suppression in webhook failed:', err);
       }

@@ -28,10 +28,12 @@ import {
   Tag,
   ArrowLeft,
   History,
+  Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
 import { formatDate } from '@/lib/utils';
 import { updatePlatformStatusAction, UnifiedHistoryItem } from '@/app/actions/contact-actions';
+import { sendSingleMessageAction } from '@/app/actions/messaging-actions';
 import { ContactHistoryFeed } from '@/components/contacts/contact-history-feed';
 import { UserRole } from '@/lib/auth/roles';
 
@@ -123,6 +125,44 @@ export function Contact360Client({ data, currentUserRole }: Contact360Props) {
   const [isSavingStatus, startTransition] = useTransition();
   const [statusSavedNotice, setStatusSavedNotice] = useState(false);
 
+  // Email action state
+  const [emailSubject, setEmailSubject] = useState(`Procucev Inquiry — ${company?.name || 'Industrial Procurement'}`);
+  const [emailBody, setEmailBody] = useState(`Dear ${contact.firstName},\n\nWe are following up regarding your industrial procurement requirements on Procucev.\n\nPlease let us know if we can share our accredited supplier catalog or facilitate a spot RFQ quotation.\n\nBest regards,\nProcucev Procurement Desk`);
+  const [isSendingEmail, setIsSendingEmail] = useState(false);
+  const [emailStatusNotice, setEmailStatusNotice] = useState<{ success: boolean; message: string } | null>(null);
+
+  const handleSendEmail = async () => {
+    if (!contact.primaryEmail || !emailSubject.trim() || !emailBody.trim()) return;
+    setIsSendingEmail(true);
+    setEmailStatusNotice(null);
+    try {
+      const res = await sendSingleMessageAction({
+        contactId: contact.id,
+        channel: 'email',
+        toAddress: contact.primaryEmail,
+        subject: emailSubject,
+        body: emailBody,
+      });
+
+      if (res.success) {
+        setEmailStatusNotice({ success: true, message: 'Email dispatched via Apollo gateway!' });
+        setTimeout(() => {
+          setActiveSideAction(null);
+          setEmailStatusNotice(null);
+        }, 2000);
+      } else {
+        setEmailStatusNotice({ success: false, message: res.error || 'Email dispatch failed.' });
+      }
+    } catch (err: unknown) {
+      setEmailStatusNotice({
+        success: false,
+        message: err instanceof Error ? err.message : 'Failed to send email',
+      });
+    } finally {
+      setIsSendingEmail(false);
+    }
+  };
+
   const handleSavePlatformStatus = () => {
     startTransition(async () => {
       await updatePlatformStatusAction({
@@ -197,6 +237,15 @@ export function Contact360Client({ data, currentUserRole }: Contact360Props) {
           >
             <Send className="w-3.5 h-3.5" />
             DLT SMS
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => setActiveSideAction('email')}
+            className="h-8 text-xs flex items-center gap-1.5 border-purple-600 text-purple-700 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-950/40"
+          >
+            <Mail className="w-3.5 h-3.5 text-purple-600" />
+            Send Email
           </Button>
           <Button
             size="sm"
@@ -504,6 +553,85 @@ export function Contact360Client({ data, currentUserRole }: Contact360Props) {
                   <Button size="sm" className="w-full bg-amber-600 hover:bg-amber-700 text-white text-xs">
                     Save Follow-up Task
                   </Button>
+                </div>
+              )}
+
+              {activeSideAction === 'email' && (
+                <div className="space-y-3 p-3 rounded-lg bg-purple-50 dark:bg-purple-950/40 border border-purple-200 dark:border-purple-800">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 text-purple-900 dark:text-purple-200 font-bold">
+                      <Mail className="w-4 h-4 text-purple-600" />
+                      Direct Corporate Email (Apollo)
+                    </div>
+                    <Badge variant="outline" className="text-[10px] bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300 font-mono">
+                      outreach@procucev.com
+                    </Badge>
+                  </div>
+
+                  {!contact.primaryEmail ? (
+                    <div className="p-2.5 rounded bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-300 space-y-2">
+                      <p>This contact does not have a verified corporate email yet.</p>
+                      <Link href="/campaigns/apollo">
+                        <Button size="sm" variant="outline" className="h-7 text-xs w-full gap-1 border-purple-400 text-purple-700">
+                          <Sparkles className="w-3 h-3" />
+                          Enrich Contact via Apollo.io
+                        </Button>
+                      </Link>
+                    </div>
+                  ) : (
+                    <div className="space-y-2">
+                      <div>
+                        <span className="text-[10px] text-zinc-500 font-medium">To Recipient:</span>
+                        <div className="font-mono text-[11px] text-zinc-800 dark:text-zinc-200 truncate">
+                          {contact.primaryEmail}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1">
+                        <span className="text-[10px] text-zinc-500 font-medium">Subject:</span>
+                        <input
+                          type="text"
+                          placeholder="Email subject..."
+                          value={emailSubject}
+                          onChange={(e) => setEmailSubject(e.target.value)}
+                          className="w-full h-8 px-2 text-xs rounded border border-purple-300 dark:border-purple-700 bg-white dark:bg-zinc-800 focus:outline-none focus:ring-1 focus:ring-purple-500"
+                        />
+                      </div>
+
+                      <div className="space-y-1">
+                        <span className="text-[10px] text-zinc-500 font-medium">Body:</span>
+                        <textarea
+                          rows={4}
+                          placeholder="Type email message..."
+                          value={emailBody}
+                          onChange={(e) => setEmailBody(e.target.value)}
+                          className="w-full p-2 text-xs rounded border border-purple-300 dark:border-purple-700 bg-white dark:bg-zinc-800 focus:outline-none focus:ring-1 focus:ring-purple-500 font-sans"
+                        />
+                      </div>
+
+                      {emailStatusNotice && (
+                        <div
+                          className={`p-2 rounded text-[11px] ${
+                            emailStatusNotice.success
+                              ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                              : 'bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300'
+                          }`}
+                        >
+                          {emailStatusNotice.message}
+                        </div>
+                      )}
+
+                      <Button
+                        size="sm"
+                        onClick={handleSendEmail}
+                        disabled={isSendingEmail || !emailSubject.trim() || !emailBody.trim()}
+                        className="w-full bg-purple-600 hover:bg-purple-700 text-white text-xs gap-1.5"
+                      >
+                        <Mail className="w-3.5 h-3.5" />
+                        {isSendingEmail ? 'Dispatching via Apollo...' : 'Send via Apollo Mailbox'}
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
 

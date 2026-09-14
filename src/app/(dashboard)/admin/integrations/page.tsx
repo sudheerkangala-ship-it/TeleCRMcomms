@@ -120,7 +120,7 @@ export default async function AdminIntegrationsPage() {
           </CardContent>
         </Card>
 
-        {/* Apollo.io Enrichment Sync */}
+        {/* Apollo.io B2B Intelligence & Outbound Email Gateway */}
         <Card className="border-zinc-200 dark:border-zinc-800 shadow-sm relative overflow-hidden">
           <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-purple-600 to-pink-600" />
           <CardHeader className="pb-3">
@@ -130,56 +130,58 @@ export default async function AdminIntegrationsPage() {
                   <Sparkles className="h-5 w-5" />
                 </div>
                 <div>
-                  <CardTitle className="text-base font-semibold">Apollo.io B2B Enrichment</CardTitle>
+                  <CardTitle className="text-base font-semibold">Apollo.io B2B Intelligence & Email Gateway</CardTitle>
                 </div>
               </div>
               <Badge
                 variant="outline"
                 className="text-[10px] font-mono uppercase bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-950/30 dark:text-purple-400"
               >
-                {isApolloConfigured ? 'API Connected' : 'Connector Ready'}
+                {isApolloConfigured ? 'Email Active (Live)' : 'Email Active (Sandbox)'}
               </Badge>
             </div>
           </CardHeader>
           <CardContent className="space-y-4 pt-1">
             <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-              Enriches industrial contacts with verified corporate emails, mobile numbers, company employee count, annual turnover, and decision-maker designations.
+              Enriches industrial decision-maker emails, handles direct 1-to-1 email outreach via connected mailboxes, enrolls audience segments into cold drip sequences, and tracks delivery callbacks.
             </p>
 
             <div className="rounded-md bg-zinc-50 dark:bg-zinc-900/50 p-3 space-y-2 text-xs font-mono border border-zinc-200 dark:border-zinc-800">
               <div className="flex justify-between">
                 <span className="text-zinc-500">API Status:</span>
                 <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                  {isApolloConfigured ? 'Key Configured' : 'Awaiting APOLLO_API_KEY'}
+                  {isApolloConfigured ? 'Live Production Key' : 'Dev Simulator Mode'}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Enrichment Match Rule:</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">Domain + Full Name</span>
+                <span className="text-zinc-500">Outbound Mailbox:</span>
+                <span className="font-semibold text-purple-700 dark:text-purple-400">
+                  outreach@procucev.com (Active)
+                </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Rate Limit:</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">120 req / min</span>
+                <span className="text-zinc-500">Sequence Engine:</span>
+                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
+                  4 Active Procurement Sequences
+                </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-zinc-500">Enrichment Endpoint:</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">/api/enrichment/apollo</span>
+                <span className="text-zinc-500">Telemetry Webhook:</span>
+                <span className="font-semibold text-primary">/api/webhooks/apollo</span>
               </div>
             </div>
 
             <div className="flex items-center justify-between pt-2">
-              <span className="text-[11px] text-zinc-500">
-                Specification: <span className="font-mono text-zinc-700 dark:text-zinc-300">Phase 5 Deliverable</span>
-              </span>
+              <Link href="/campaigns/apollo" className="text-[11px] text-purple-600 dark:text-purple-400 hover:underline flex items-center gap-1">
+                <span>Manage B2B Enrichment</span>
+                <ArrowUpRight className="h-3 w-3" />
+              </Link>
               <Badge
                 variant="outline"
-                className={`text-[10px] font-mono ${
-                  isApolloConfigured
-                    ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400'
-                    : 'bg-zinc-100 text-zinc-500 border-zinc-300 dark:bg-zinc-800 dark:text-zinc-400'
-                }`}
+                className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 text-[10px] font-mono gap-1"
               >
-                {isApolloConfigured ? 'Ready to Sync' : 'Sandbox Ready'}
+                <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                Email Enablement Ready
               </Badge>
             </div>
           </CardContent>

@@ -71,26 +71,33 @@ ICS is the primary telecommunications provider for outbound calling, SMS notific
 
 ---
 
-## 2. Apollo.io — Outbound Email & Sequence Mirroring
+## 2. Apollo.io — B2B Intelligence, Outbound Email & Sequence Mirroring
 
-Reach **mirrors** Apollo.io email activity rather than replicating an email sequencing engine.
+Reach uses Apollo.io as its external B2B corporate intelligence and outbound email engine.
 
-### Current Implementation State: **MOCK ADAPTER**
-> `ASSUMPTION: APOLLO_CREDENTIALS_PENDING`
-> Apollo operations interface with `src/lib/integrations/apollo/mock-adapter.ts`.
+### Current Implementation State: **DUAL-MODE ADAPTER (LIVE + DEV SIMULATOR)**
+> Apollo operations execute via `src/lib/integrations/apollo/adapter.ts`.
+> When `APOLLO_API_KEY` is set to a live key, real requests execute against `https://api.apollo.io/v1`.
+> When the key is unset or set to `mock-apollo-key`, the high-fidelity deterministic simulator handles enrichment, mailboxes, 1-to-1 dispatch, and sequence pushes.
 
-### Documented Assumptions & Contracts
+### Documented Capabilities & Contracts
 
-#### 2.1 Scheduled Sync (Inbound to Reach)
-- **ASSUMPTION: REST Endpoint**: `GET https://api.apollo.io/v1/emailer_campaigns/{sequence_id}/activities`
+#### 2.1 Direct 1-to-1 Email Dispatch
+- **Endpoint**: `POST https://api.apollo.io/v1/emailer_messages`
 - **Authentication**: `X-Api-Key: {APOLLO_API_KEY}`
-- **Sync Frequency**: Cron worker executes every 15 minutes (`jobs` type: `apollo_sync`).
-- **State Ingestion**: Sends, opens, link clicks, replies, bounces, and unsubscriptions are mapped into `messages` and `message_events` keyed by `contacts.primary_email`.
+- **Sender Mailbox**: Connected mailboxes queried via `/emailer_accounts` (defaults to `outreach@procucev.com`).
+- **Pre-flight Enforcement**: Pre-dispatch suppression checks against `suppression_list` (channel `email` or `all`) and `is_dnd` flag.
 
 #### 2.2 Sequence Enrolment (Outbound from Reach)
-- **ASSUMPTION: Enrolment Endpoint**: `POST https://api.apollo.io/v1/emailer_campaigns/{sequence_id}/add_contact_ids`
-- **Pre-flight Enforcement**: Any contact present on `suppression_list` (where `channel IN ('all', 'email')` or `is_dnd = true`) is strictly excluded prior to pushing contact IDs to Apollo.
-- **Audit Logging**: Every sequence push is recorded in `activity_log` with targeted contact IDs and segment name.
+- **Endpoint**: `POST https://api.apollo.io/v1/emailer_campaigns/{sequence_id}/add_contact_ids`
+- **Pre-flight Enforcement**: Any contact present on `suppression_list` or without a valid email address is strictly filtered out prior to pushing contact IDs.
+- **Audit Logging**: Every sequence push is recorded in `activity_log` with targeted contact IDs and segment metrics.
+
+#### 2.3 Webhook Telemetry & Auto-Suppression (Inbound to Reach)
+- **Webhook Endpoint**: `POST /api/webhooks/apollo`
+- **Event Ingestion**: `email_opened`, `email_clicked`, `email_replied`, `email_bounced`, `unsubscribed`.
+- **Auto-Suppression**: Hard bounces and unsubscribes are immediately written to `suppression_list` with `reason = 'bounce_hard'` or `'user_opt_out'`.
+
 
 ---
 

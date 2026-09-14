@@ -170,8 +170,9 @@ export async function sendSingleMessageAction(params: SendMessageParams) {
     dltHeader: selectedTemplate?.dltHeader || 'PRCUEV',
     dltTemplateId: selectedTemplate?.dltTemplateId,
     whatsappTemplateName: selectedTemplate?.whatsappTemplateName,
-    subject: selectedTemplate?.subject,
+    subject: params.subject || selectedTemplate?.subject,
     isDndSuppressed,
+    contactId,
   });
 
   if (!dispatchResult.success) {
@@ -185,6 +186,13 @@ export async function sendSingleMessageAction(params: SendMessageParams) {
   const messageId = crypto.randomUUID();
 
   // 5. Insert Message Record
+  const provider = channel === 'email' ? 'apollo' : 'ics';
+  const defaultFrom = channel === 'sms' 
+    ? (selectedTemplate?.dltHeader || 'PRCUEV') 
+    : channel === 'email' 
+      ? (params.fromIdentity || 'outreach@procucev.com') 
+      : 'procucev-system';
+
   try {
     await db.insert(messages).values({
       id: messageId,
@@ -193,9 +201,9 @@ export async function sendSingleMessageAction(params: SendMessageParams) {
       direction: 'outbound',
       campaignId: campaignId || null,
       templateId: templateId || null,
-      provider: 'ics',
+      provider,
       providerMessageId: dispatchResult.providerMessageId || null,
-      fromIdentity: channel === 'sms' ? (selectedTemplate?.dltHeader || 'PRCUEV') : 'procucev-system',
+      fromIdentity: defaultFrom,
       toAddress,
       bodyRendered,
       variables: variables || {},

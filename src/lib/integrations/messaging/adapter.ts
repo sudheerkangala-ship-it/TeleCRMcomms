@@ -1,4 +1,5 @@
-import { MessageChannel, SendMessageParams, SendMessageResult } from '@/lib/messaging/types';
+import { MessageChannel, SendMessageResult } from '@/lib/messaging/types';
+import { apolloAdapter } from '@/lib/integrations/apollo/adapter';
 
 /**
  * Unified Multi-Channel Dispatcher
@@ -27,8 +28,9 @@ export class MultiChannelAdapter {
     whatsappTemplateName?: string | null;
     subject?: string | null;
     isDndSuppressed?: boolean;
+    contactId?: string;
   }): Promise<SendMessageResult> {
-    const { channel, toAddress, body, dltHeader, dltTemplateId, isDndSuppressed } = params;
+    const { channel, toAddress, body, dltHeader, dltTemplateId, subject, isDndSuppressed, contactId } = params;
 
     // 1. Mandatory Pre-Dispatch DND Suppression Enforcement
     if (isDndSuppressed) {
@@ -40,7 +42,31 @@ export class MultiChannelAdapter {
       };
     }
 
-    // 2. India DLT Rule Validation for SMS
+    // 2. Outbound Email via Apollo.io Integration Gateway
+    if (channel === 'email') {
+      const emailResult = await apolloAdapter.sendDirectEmail({
+        to: toAddress,
+        subject: subject || 'Procucev B2B Industrial Communication',
+        body,
+        contactId,
+      });
+
+      if (!emailResult.success) {
+        return {
+          success: false,
+          status: 'rejected',
+          error: emailResult.error || 'Apollo Email Gateway rejected dispatch.',
+        };
+      }
+
+      return {
+        success: true,
+        providerMessageId: emailResult.providerMessageId,
+        status: 'sent',
+      };
+    }
+
+    // 3. India DLT Rule Validation for SMS
     if (channel === 'sms') {
       const header = dltHeader || this.defaultSmsHeader;
       if (!dltTemplateId) {
