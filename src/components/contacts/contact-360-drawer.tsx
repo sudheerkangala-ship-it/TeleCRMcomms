@@ -34,15 +34,26 @@ import { formatDate } from '@/lib/utils';
 import { formatCallDuration } from '@/lib/calling/rules';
 import { getContact360 } from '@/app/actions/contact-actions';
 import { ContactHistoryFeed } from '@/components/contacts/contact-history-feed';
+import { ContactActionsMenu } from '@/components/contacts/contact-actions-menu';
+import { UserRole } from '@/lib/auth/roles';
 
 interface Contact360DrawerProps {
   contactId: string | null;
   onClose: () => void;
+  currentUserRole: UserRole;
+  callers?: Array<{ id: string; name: string }>;
+  onContactDeleted?: (contactId: string) => void;
 }
 
 type SubTab = 'overview' | 'platform' | 'history';
 
-export function Contact360Drawer({ contactId, onClose }: Contact360DrawerProps) {
+export function Contact360Drawer({
+  contactId,
+  onClose,
+  currentUserRole,
+  callers = [],
+  onContactDeleted,
+}: Contact360DrawerProps) {
   const [activeTab, setActiveTab] = useState<SubTab>('overview');
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
@@ -171,6 +182,20 @@ export function Contact360Drawer({ contactId, onClose }: Contact360DrawerProps) 
               <ExternalLink className="w-3.5 h-3.5" />
               Full Page
             </Link>
+
+            {contact && (
+              <ContactActionsMenu
+                contactId={contactId}
+                contactName={`${contact.firstName} ${contact.lastName}`.trim()}
+                ownerId={contact.ownerId}
+                callers={callers}
+                currentUserRole={currentUserRole}
+                onDeleted={(deletedId) => {
+                  onContactDeleted?.(deletedId);
+                  onClose();
+                }}
+              />
+            )}
 
             <button
               type="button"

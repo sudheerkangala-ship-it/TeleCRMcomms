@@ -84,9 +84,7 @@ export const contactAssignments = pgTable(
     previousOwnerId: uuid('previous_owner_id').references(() => users.id, {
       onDelete: 'set null',
     }),
-    newOwnerId: uuid('new_owner_id')
-      .references(() => users.id, { onDelete: 'set null' })
-      .notNull(),
+    newOwnerId: uuid('new_owner_id').references(() => users.id, { onDelete: 'set null' }),
     assignedBy: uuid('assigned_by')
       .references(() => users.id, { onDelete: 'set null' })
       .notNull(),

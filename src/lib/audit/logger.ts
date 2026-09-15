@@ -7,7 +7,7 @@ export interface LogActivityParams {
   actorRole?: string | null;
   entityType: 'user' | 'team' | 'contact' | 'call' | 'message' | 'campaign' | 'template' | 'setting' | 'import' | 'export';
   entityId?: string | null;
-  action: 'create' | 'update' | 'delete' | 'assign' | 'call_logged' | 'message_sent' | 'export_downloaded' | 'status_verified' | 'login';
+  action: 'create' | 'update' | 'delete' | 'assign' | 'unassign' | 'call_logged' | 'message_sent' | 'export_downloaded' | 'status_verified' | 'login';
   beforeData?: Record<string, unknown> | null;
   afterData?: Record<string, unknown> | null;
   source?: 'ui' | 'api' | 'webhook' | 'job';

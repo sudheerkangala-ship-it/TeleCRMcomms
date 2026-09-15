@@ -31,10 +31,12 @@ import {
   Sparkles,
 } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { formatDate } from '@/lib/utils';
 import { updatePlatformStatusAction, UnifiedHistoryItem } from '@/app/actions/contact-actions';
 import { sendSingleMessageAction } from '@/app/actions/messaging-actions';
 import { ContactHistoryFeed } from '@/components/contacts/contact-history-feed';
+import { ContactActionsMenu } from '@/components/contacts/contact-actions-menu';
 import { UserRole } from '@/lib/auth/roles';
 
 interface Contact360Props {
@@ -57,6 +59,7 @@ interface Contact360Props {
       leadScore: number;
       tags: string[];
       isDnd: boolean;
+      ownerId?: string | null;
       lastContactedAt?: Date | null;
       nextActionAt?: Date | null;
       createdAt: Date;
@@ -108,10 +111,12 @@ interface Contact360Props {
     timeline?: UnifiedHistoryItem[];
   };
   currentUserRole: UserRole;
+  callers: Array<{ id: string; name: string }>;
 }
 
-export function Contact360Client({ data, currentUserRole }: Contact360Props) {
+export function Contact360Client({ data, currentUserRole, callers }: Contact360Props) {
   const { contact, company, platform, owner, recentCalls, followUps } = data;
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<'timeline' | 'calls' | 'followups' | 'notes'>('timeline');
   const [activeSideAction, setActiveSideAction] = useState<'call' | 'whatsapp' | 'sms' | 'email' | 'followup' | 'note' | null>(null);
 
@@ -256,6 +261,15 @@ export function Contact360Client({ data, currentUserRole }: Contact360Props) {
             <Calendar className="w-3.5 h-3.5" />
             Add Follow-up
           </Button>
+
+          <ContactActionsMenu
+            contactId={contact.id}
+            contactName={`${contact.firstName} ${contact.lastName}`.trim()}
+            ownerId={contact.ownerId}
+            callers={callers}
+            currentUserRole={currentUserRole}
+            onDeleted={() => router.push('/contacts')}
+          />
         </div>
       </div>
 

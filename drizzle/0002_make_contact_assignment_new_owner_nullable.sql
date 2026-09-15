@@ -1,0 +1,1 @@
+ALTER TABLE "contact_assignments" ALTER COLUMN "new_owner_id" DROP NOT NULL;

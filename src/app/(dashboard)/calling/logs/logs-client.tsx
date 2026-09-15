@@ -59,7 +59,7 @@ interface CallLogsClientProps {
   currentUserRole: UserRole;
 }
 
-export function CallLogsClient({ initialLogs }: CallLogsClientProps) {
+export function CallLogsClient({ initialLogs, currentUserRole }: CallLogsClientProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [drawerContactId, setDrawerContactId] = useState<string | null>(null);
   const [visibleColumns, setVisibleColumns] = useState<string[]>(() =>
@@ -333,6 +333,7 @@ export function CallLogsClient({ initialLogs }: CallLogsClientProps) {
       <Contact360Drawer
         contactId={drawerContactId}
         onClose={() => setDrawerContactId(null)}
+        currentUserRole={currentUserRole}
       />
     </div>
   );

@@ -25,14 +25,22 @@ import {
   Edit3,
   X,
   Loader2,
+  Trash2,
 } from 'lucide-react';
 import Papa from 'papaparse';
 import { formatDate } from '@/lib/utils';
-import { UserRole } from '@/lib/auth/roles';
-import { reassignContactsAction, updateContactMarketplaceIntelAction } from '@/app/actions/contact-actions';
+import { UserRole, hasPermission } from '@/lib/auth/roles';
+import {
+  reassignContactsAction,
+  unassignContactsAction,
+  deleteContactsAction,
+  getContactsActiveActivitySummary,
+  updateContactMarketplaceIntelAction,
+} from '@/app/actions/contact-actions';
 import { CANONICAL_INDIAN_STATES, CANONICAL_HOURLY_SLOTS } from '@/lib/ingest/normalizer';
 import { ColumnFilter, type ColumnDefinition } from '@/components/ui/column-filter';
 import { Contact360Drawer } from '@/components/contacts/contact-360-drawer';
+import { ContactActionsMenu } from '@/components/contacts/contact-actions-menu';
 
 export const CONTACT_COLUMNS: ColumnDefinition[] = [
   { id: 'name', label: 'Name & Title', alwaysVisible: true },
@@ -203,6 +211,50 @@ export function ContactsClient({
       await reassignContactsAction(selectedIds, newOwnerId, 'Bulk reassignment from contacts grid');
       setSelectedIds([]);
     });
+  };
+
+  const handleBulkUnassign = () => {
+    if (selectedIds.length === 0) return;
+    if (!confirm(`Unassign ${selectedIds.length} selected contact(s) from their current owners?`)) return;
+    startTransition(async () => {
+      await unassignContactsAction(selectedIds, 'Bulk unassignment from contacts grid');
+      setSelectedIds([]);
+    });
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0) return;
+    const summary = await getContactsActiveActivitySummary(selectedIds);
+    const parts: string[] = [];
+    if (summary.pendingFollowUps > 0) {
+      parts.push(`${summary.pendingFollowUps} pending follow-up${summary.pendingFollowUps > 1 ? 's' : ''}`);
+    }
+    if (summary.inFlightMessages > 0) {
+      parts.push(`${summary.inFlightMessages} in-flight message${summary.inFlightMessages > 1 ? 's' : ''}`);
+    }
+    const warning = parts.length > 0
+      ? `Warning: the selected contacts have ${parts.join(' and ')}. Deleting will not cancel these.\n\n`
+      : '';
+
+    if (!confirm(`${warning}Delete ${selectedIds.length} selected contact(s)? This can be recovered by an admin.`)) {
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await deleteContactsAction(selectedIds, 'Bulk delete from contacts grid');
+      if (res.success) {
+        setContactsList((prev) => prev.filter((c) => !selectedIds.includes(c.id)));
+        setSelectedIds([]);
+      } else {
+        alert(res.error || 'Failed to delete contacts');
+      }
+    });
+  };
+
+  const handleContactDeleted = (contactId: string) => {
+    setContactsList((prev) => prev.filter((c) => c.id !== contactId));
+    setSelectedIds((prev) => prev.filter((id) => id !== contactId));
+    setDrawerContactId((prev) => (prev === contactId ? null : prev));
   };
 
   // Callback when a telecaller edits a contact's marketplace profile
@@ -410,28 +462,46 @@ export function ContactsClient({
           </div>
 
           <div className="flex items-center gap-2">
-            {currentUserRole !== 'caller' && (
-              <div className="flex items-center gap-1.5">
-                <span className="text-[11px] text-zinc-500">Reassign To:</span>
-                <select
-                  onChange={(e) => handleReassign(e.target.value)}
-                  className="h-7 px-2 text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100"
-                  defaultValue=""
-                >
-                  <option value="" disabled>Select Caller</option>
-                  {callers.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            {hasPermission(currentUserRole, 'assign_contacts') && (
+              <>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[11px] text-zinc-500">Reassign To:</span>
+                  <select
+                    onChange={(e) => handleReassign(e.target.value)}
+                    className="h-7 px-2 text-xs rounded border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100"
+                    defaultValue=""
+                  >
+                    <option value="" disabled>Select Caller</option>
+                    {callers.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <Button variant="outline" size="sm" onClick={handleBulkUnassign} className="h-7 text-xs">
+                  Unassign
+                </Button>
+              </>
             )}
 
             <Button variant="outline" size="sm" onClick={handleExportCsv} className="h-7 text-xs flex items-center gap-1">
               <Download className="w-3 h-3" />
               Export Selected
             </Button>
+
+            {hasPermission(currentUserRole, 'delete_contacts') && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleBulkDelete}
+                className="h-7 text-xs flex items-center gap-1 border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40"
+              >
+                <Trash2 className="w-3 h-3" />
+                Delete Selected
+              </Button>
+            )}
           </div>
         </div>
       )}
@@ -780,6 +850,14 @@ export function ContactsClient({
                               <span>360</span>
                               <ExternalLink className="w-3 h-3" />
                             </button>
+                            <ContactActionsMenu
+                              contactId={c.id}
+                              contactName={`${c.firstName} ${c.lastName}`.trim()}
+                              ownerId={c.ownerId}
+                              callers={callers}
+                              currentUserRole={currentUserRole}
+                              onDeleted={handleContactDeleted}
+                            />
                           </div>
                         </td>
                       )}
@@ -796,6 +874,9 @@ export function ContactsClient({
       <Contact360Drawer
         contactId={drawerContactId}
         onClose={() => setDrawerContactId(null)}
+        currentUserRole={currentUserRole}
+        callers={callers}
+        onContactDeleted={handleContactDeleted}
       />
 
       {/* Telecaller Quick-Edit Marketplace Intel Modal */}

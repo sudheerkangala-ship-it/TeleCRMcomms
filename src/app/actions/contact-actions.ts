@@ -24,7 +24,7 @@ import {
   sql,
   inArray,
 } from 'drizzle-orm';
-import { getCurrentUser, requireRole } from '@/lib/auth/session';
+import { getCurrentUser, requireRole, requirePermission } from '@/lib/auth/session';
 import { maskPhoneNumber } from '@/lib/auth/roles';
 import { logActivity } from '@/lib/audit/logger';
 import {
@@ -410,6 +410,7 @@ export async function getContact360(contactId: string) {
           let changeTitle = 'Internal Record Updated';
           if (act.action === 'status_verified') changeTitle = 'Marketplace Intel Verified';
           else if (act.action === 'assign') changeTitle = 'Owner Reassigned';
+          else if (act.action === 'unassign') changeTitle = 'Owner Unassigned';
           else if (act.action === 'update') changeTitle = 'Contact Fields Modified';
           else if (act.action === 'create') changeTitle = 'Contact Created';
 
@@ -831,7 +832,7 @@ export async function reassignContactsAction(
   newOwnerId: string,
   reason?: string
 ) {
-  const currentUser = await requireRole(['admin', 'manager', 'team_lead']);
+  const currentUser = await requirePermission('assign_contacts');
 
   for (const cid of contactIds) {
     const [prev] = await db
@@ -866,7 +867,116 @@ export async function reassignContactsAction(
   });
 
   revalidatePath('/contacts');
+  contactIds.forEach((id) => revalidatePath(`/contacts/${id}`));
   return { success: true, count: contactIds.length };
+}
+
+export async function unassignContactsAction(contactIds: string[], reason?: string) {
+  const currentUser = await requirePermission('assign_contacts');
+
+  if (!contactIds || contactIds.length === 0) {
+    return { success: false, error: 'No contacts selected' };
+  }
+
+  let unassignedCount = 0;
+  for (const cid of contactIds) {
+    const [prev] = await db
+      .select({ ownerId: contacts.ownerId })
+      .from(contacts)
+      .where(eq(contacts.id, cid))
+      .limit(1);
+
+    if (!prev?.ownerId) continue; // already unassigned
+
+    await db
+      .update(contacts)
+      .set({ ownerId: null, updatedAt: new Date() })
+      .where(eq(contacts.id, cid));
+
+    await db.insert(contactAssignments).values({
+      id: crypto.randomUUID(),
+      contactId: cid,
+      previousOwnerId: prev.ownerId,
+      newOwnerId: null,
+      assignedBy: currentUser.id,
+      reason: reason || 'Bulk list unassignment',
+    });
+    unassignedCount++;
+  }
+
+  await logActivity({
+    actorId: currentUser.id,
+    actorRole: currentUser.role,
+    entityType: 'contact',
+    entityId: `${contactIds.length}_contacts`,
+    action: 'unassign',
+    afterData: { count: unassignedCount, reason },
+    source: 'ui',
+  });
+
+  revalidatePath('/contacts');
+  contactIds.forEach((id) => revalidatePath(`/contacts/${id}`));
+  return { success: true, count: unassignedCount };
+}
+
+/**
+ * Counts in-flight activity (pending follow-ups, undelivered messages) for the given
+ * contacts, used to warn a caller before a non-blocking delete.
+ */
+export async function getContactsActiveActivitySummary(contactIds: string[]) {
+  if (!contactIds || contactIds.length === 0) {
+    return { pendingFollowUps: 0, inFlightMessages: 0 };
+  }
+
+  const [followUpRow] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(followUps)
+    .where(and(inArray(followUps.contactId, contactIds), eq(followUps.status, 'pending')));
+
+  const [messageRow] = await db
+    .select({ count: sql<number>`count(*)` })
+    .from(messages)
+    .where(and(inArray(messages.contactId, contactIds), inArray(messages.status, ['queued', 'sent'])));
+
+  return {
+    pendingFollowUps: Number(followUpRow?.count || 0),
+    inFlightMessages: Number(messageRow?.count || 0),
+  };
+}
+
+export async function deleteContactsAction(contactIds: string[], reason?: string) {
+  const currentUser = await requirePermission('delete_contacts');
+
+  if (!contactIds || contactIds.length === 0) {
+    return { success: false, error: 'No contacts selected' };
+  }
+
+  try {
+    await db
+      .update(contacts)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(and(inArray(contacts.id, contactIds), isNull(contacts.deletedAt)));
+
+    await logActivity({
+      actorId: currentUser.id,
+      actorRole: currentUser.role,
+      entityType: 'contact',
+      entityId: contactIds.length === 1 ? contactIds[0] : `${contactIds.length}_contacts`,
+      action: 'delete',
+      afterData: { count: contactIds.length, reason },
+      source: 'ui',
+    });
+
+    revalidatePath('/contacts');
+    contactIds.forEach((id) => revalidatePath(`/contacts/${id}`));
+    return { success: true, count: contactIds.length };
+  } catch (err: unknown) {
+    console.error('Failed to delete contacts:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Failed to delete contact(s)',
+    };
+  }
 }
 
 export async function uploadAndProcessCsvAction(
