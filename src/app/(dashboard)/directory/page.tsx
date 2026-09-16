@@ -1,6 +1,10 @@
 import { getCurrentUser } from '@/lib/auth/session';
 import { redirect } from 'next/navigation';
-import { getColdVendorsAction, getColdDirectoryStatsAction } from '@/app/actions/cold-directory-actions';
+import {
+  getColdVendorsAction,
+  getColdBuyersAction,
+  getColdDirectoryStatsAction,
+} from '@/app/actions/cold-directory-actions';
 import { DirectoryClient } from './directory-client';
 
 export const dynamic = 'force-dynamic';
@@ -17,7 +21,7 @@ export default async function DirectoryPage() {
     );
   }
 
-  let initialData: Awaited<ReturnType<typeof getColdVendorsAction>> = {
+  let initialVendorsData: Awaited<ReturnType<typeof getColdVendorsAction>> = {
     items: [],
     totalCount: 0,
     page: 1,
@@ -26,34 +30,58 @@ export default async function DirectoryPage() {
     error: undefined,
   };
 
-  let stats = {
+  let initialBuyersData: Awaited<ReturnType<typeof getColdBuyersAction>> = {
+    items: [],
+    totalCount: 0,
+    page: 1,
+    limit: 50,
+    totalPages: 1,
+    error: undefined,
+  };
+
+  let vendorStats = {
     totalCount: 0,
     pendingCount: 0,
     dispatchedCount: 0,
-    convertedCount: 0,
+    shiftedCount: 0,
+    topStates: [] as Array<{ state: string; count: number }>,
+    topCategories: [] as Array<{ category: string; count: number }>,
+  };
+
+  let buyerStats = {
+    totalCount: 0,
+    pendingCount: 0,
+    dispatchedCount: 0,
+    shiftedCount: 0,
     topStates: [] as Array<{ state: string; count: number }>,
     topCategories: [] as Array<{ category: string; count: number }>,
   };
 
   try {
-    const [fetchedData, fetchedStats] = await Promise.all([
+    const [vendorsData, buyersData, vStats, bStats] = await Promise.all([
       getColdVendorsAction({ page: 1, limit: 50 }),
-      getColdDirectoryStatsAction(),
+      getColdBuyersAction({ page: 1, limit: 50 }),
+      getColdDirectoryStatsAction('vendors'),
+      getColdDirectoryStatsAction('buyers'),
     ]);
-    initialData = fetchedData;
-    stats = fetchedStats;
-  } catch (err: any) {
+    initialVendorsData = vendorsData;
+    initialBuyersData = buyersData;
+    vendorStats = vStats;
+    buyerStats = bStats;
+  } catch (err) {
     console.error('Failed to load initial cold directory data:', err);
-    initialData.error = 'Failed to connect to directory database. Please try again.';
+    initialVendorsData.error = 'Failed to connect to directory database. Please try again.';
   }
 
   return (
     <DirectoryClient
-      initialItems={initialData.items || []}
-      totalCount={initialData.totalCount || 0}
-      initialPage={initialData.page || 1}
-      stats={stats}
-      initialError={initialData.error}
+      initialVendorItems={initialVendorsData.items || []}
+      vendorTotalCount={initialVendorsData.totalCount || 0}
+      vendorStats={vendorStats}
+      initialBuyerItems={initialBuyersData.items || []}
+      buyerTotalCount={initialBuyersData.totalCount || 0}
+      buyerStats={buyerStats}
+      initialError={initialVendorsData.error || initialBuyersData.error}
     />
   );
 }

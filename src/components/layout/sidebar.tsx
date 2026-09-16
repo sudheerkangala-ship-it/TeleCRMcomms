@@ -59,10 +59,10 @@ function SidebarContent({ role }: SidebarProps) {
       roles: ['admin', 'manager', 'team_lead', 'caller'],
     },
     {
-      title: 'Vendor Directory',
+      title: 'Master Directory',
       href: '/directory',
       icon: Database,
-      badge: '614k',
+      badge: '866k',
       roles: ['admin', 'manager', 'team_lead', 'caller'],
     },
     {

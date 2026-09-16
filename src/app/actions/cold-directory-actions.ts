@@ -1,12 +1,22 @@
 'use server';
 
-import { coldSql, ColdVendor } from '@/lib/db/cold-db';
+import { coldSql, ColdVendor, ColdBuyer } from '@/lib/db/cold-db';
 import { db } from '@/db';
-import { users, companies, contacts } from '@/db/schema';
+import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { normalizeCompanyName } from '@/lib/ingest/normalizer';
 import { revalidatePath } from 'next/cache';
 import postgres from 'postgres';
+
+function safeRevalidatePath(path: string) {
+  try {
+    revalidatePath(path);
+  } catch {
+    // ignore outside Next.js request context
+  }
+}
+
+
 
 export interface ColdVendorFilter {
   page?: number;
@@ -17,15 +27,44 @@ export interface ColdVendorFilter {
   status?: string;
 }
 
+export interface ColdBuyerFilter {
+  page?: number;
+  limit?: number;
+  search?: string;
+  state?: string;
+  industry?: string;
+  status?: string;
+}
+
 export interface ColdDirectoryStats {
   totalCount: number;
   pendingCount: number;
   dispatchedCount: number;
-  convertedCount: number;
+  shiftedCount: number;
   topStates: Array<{ state: string; count: number }>;
   topCategories: Array<{ category: string; count: number }>;
 }
 
+export interface ColdBuyerItem {
+  id: string;
+  contactName: string | null;
+  jobTitle: string | null;
+  companyName: string;
+  email: string | null;
+  phone: string | null;
+  mobile: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  industry: string | null;
+  status: string;
+  dispatchedAt: string | null;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// 1. GET COLD VENDORS (UNREGISTERED SELLERS)
+// ---------------------------------------------------------------------------
 export async function getColdVendorsAction(params: ColdVendorFilter = {}) {
   if (!coldSql) {
     return {
@@ -51,7 +90,6 @@ export async function getColdVendorsAction(params: ColdVendorFilter = {}) {
   const status = params.status && params.status !== 'all' ? params.status : null;
 
   try {
-    // Dynamic query building
     let whereClause = coldSql`WHERE 1=1`;
     if (search) {
       if (phoneSearch) {
@@ -79,6 +117,9 @@ export async function getColdVendorsAction(params: ColdVendorFilter = {}) {
     }
     if (status) {
       whereClause = coldSql`${whereClause} AND status = ${status}`;
+    } else {
+      // By default, exclude shifted records from the primary view unless explicitly filtered
+      whereClause = coldSql`${whereClause} AND status != 'shifted'`;
     }
 
     const [countResult, items] = await Promise.all([
@@ -129,26 +170,183 @@ export async function getColdVendorsAction(params: ColdVendorFilter = {}) {
   }
 }
 
-export async function getColdDirectoryStatsAction(): Promise<ColdDirectoryStats> {
+// ---------------------------------------------------------------------------
+// 2. GET COLD BUYERS (UNREGISTERED BUYERS)
+// ---------------------------------------------------------------------------
+export async function getColdBuyersAction(params: ColdBuyerFilter = {}) {
+  if (!coldSql) {
+    return {
+      items: [],
+      totalCount: 0,
+      page: 1,
+      limit: 50,
+      totalPages: 1,
+      error: 'COLD_DATABASE_URL is not configured.',
+    };
+  }
+
+  const page = Math.max(1, params.page || 1);
+  const limit = Math.min(100, Math.max(10, params.limit || 50));
+  const offset = (page - 1) * limit;
+
+  const rawSearch = params.search ? params.search.trim() : null;
+  const search = rawSearch ? `%${rawSearch.toLowerCase()}%` : null;
+  const digitsOnly = rawSearch ? rawSearch.replace(/\D/g, '') : '';
+  const phoneSearch = digitsOnly.length >= 4 ? `%${digitsOnly}%` : null;
+  const state = params.state && params.state !== 'all' ? params.state : null;
+  const industry = params.industry && params.industry !== 'all' ? params.industry : null;
+  const status = params.status && params.status !== 'all' ? params.status : null;
+
+  try {
+    let whereClause = coldSql`WHERE 1=1`;
+    if (search) {
+      if (phoneSearch) {
+        whereClause = coldSql`${whereClause} AND (
+          LOWER(company_name) LIKE ${search} 
+          OR LOWER(contact_name) LIKE ${search}
+          OR LOWER(job_title) LIKE ${search}
+          OR phone LIKE ${search} 
+          OR phone LIKE ${phoneSearch}
+          OR mobile LIKE ${phoneSearch}
+          OR LOWER(city) LIKE ${search} 
+          OR LOWER(email) LIKE ${search}
+        )`;
+      } else {
+        whereClause = coldSql`${whereClause} AND (
+          LOWER(company_name) LIKE ${search} 
+          OR LOWER(contact_name) LIKE ${search}
+          OR LOWER(job_title) LIKE ${search}
+          OR phone LIKE ${search} 
+          OR mobile LIKE ${search}
+          OR LOWER(city) LIKE ${search} 
+          OR LOWER(email) LIKE ${search}
+        )`;
+      }
+    }
+    if (state) {
+      whereClause = coldSql`${whereClause} AND state = ${state}`;
+    }
+    if (industry) {
+      whereClause = coldSql`${whereClause} AND industry = ${industry}`;
+    }
+    if (status) {
+      whereClause = coldSql`${whereClause} AND status = ${status}`;
+    } else {
+      // By default exclude shifted records
+      whereClause = coldSql`${whereClause} AND status != 'shifted'`;
+    }
+
+    const [countResult, items] = await Promise.all([
+      coldSql`SELECT count(*) as count FROM cold_buyers ${whereClause};`,
+      coldSql<ColdBuyer[]>`
+        SELECT * 
+        FROM cold_buyers 
+        ${whereClause} 
+        ORDER BY created_at ASC 
+        LIMIT ${limit} OFFSET ${offset};
+      `,
+    ]);
+
+    const totalCount = parseInt(countResult[0]?.count || '0', 10);
+    const totalPages = Math.ceil(totalCount / limit) || 1;
+
+    return {
+      items: items.map((item) => ({
+        id: item.id,
+        contactName: item.contact_name,
+        jobTitle: item.job_title,
+        companyName: item.company_name,
+        email: item.email,
+        phone: item.phone,
+        mobile: item.mobile,
+        city: item.city,
+        state: item.state,
+        country: item.country,
+        industry: item.industry,
+        status: item.status,
+        dispatchedAt: item.dispatched_at,
+        createdAt: item.created_at,
+      })),
+      totalCount,
+      page,
+      limit,
+      totalPages,
+    };
+  } catch (error) {
+    console.error('Error fetching cold buyers from Supabase:', error);
+    return {
+      items: [],
+      totalCount: 0,
+      page: 1,
+      limit: 50,
+      totalPages: 1,
+      error: 'Failed to fetch buyers directory from Supabase.',
+    };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 3. STATS ACTIONS (VENDORS & BUYERS)
+// ---------------------------------------------------------------------------
+export async function getColdDirectoryStatsAction(tab: 'vendors' | 'buyers' = 'vendors'): Promise<ColdDirectoryStats> {
   if (!coldSql) {
     return {
       totalCount: 0,
       pendingCount: 0,
       dispatchedCount: 0,
-      convertedCount: 0,
+      shiftedCount: 0,
       topStates: [],
       topCategories: [],
     };
   }
 
   try {
+    if (tab === 'buyers') {
+      const [counts, states, industries] = await Promise.all([
+        coldSql`
+          SELECT 
+            count(*) as total,
+            count(*) FILTER (WHERE status = 'pending') as pending,
+            count(*) FILTER (WHERE status = 'dispatched') as dispatched,
+            count(*) FILTER (WHERE status = 'shifted') as shifted
+          FROM cold_buyers;
+        `,
+        coldSql<Array<{ state: string; count: string }>>`
+          SELECT state, count(*) as count 
+          FROM cold_buyers 
+          WHERE state IS NOT NULL 
+          GROUP BY state 
+          ORDER BY count(*) DESC 
+          LIMIT 10;
+        `,
+        coldSql<Array<{ industry: string; count: string }>>`
+          SELECT industry, count(*) as count 
+          FROM cold_buyers 
+          WHERE industry IS NOT NULL 
+          GROUP BY industry 
+          ORDER BY count(*) DESC 
+          LIMIT 10;
+        `,
+      ]);
+
+      return {
+        totalCount: parseInt(counts[0]?.total || '0', 10),
+        pendingCount: parseInt(counts[0]?.pending || '0', 10),
+        dispatchedCount: parseInt(counts[0]?.dispatched || '0', 10),
+        shiftedCount: parseInt(counts[0]?.shifted || '0', 10),
+        topStates: states.map((s) => ({ state: s.state, count: parseInt(s.count, 10) })),
+        topCategories: industries.map((i) => ({ category: i.industry, count: parseInt(i.count, 10) })),
+      };
+    }
+
+    // Vendors stats
     const [counts, states, categories] = await Promise.all([
       coldSql`
         SELECT 
           count(*) as total,
           count(*) FILTER (WHERE status = 'pending') as pending,
           count(*) FILTER (WHERE status = 'dispatched') as dispatched,
-          count(*) FILTER (WHERE status = 'converted_registered') as converted
+          count(*) FILTER (WHERE status = 'shifted') as shifted
         FROM cold_vendors;
       `,
       coldSql<Array<{ state: string; count: string }>>`
@@ -173,7 +371,7 @@ export async function getColdDirectoryStatsAction(): Promise<ColdDirectoryStats>
       totalCount: parseInt(counts[0]?.total || '0', 10),
       pendingCount: parseInt(counts[0]?.pending || '0', 10),
       dispatchedCount: parseInt(counts[0]?.dispatched || '0', 10),
-      convertedCount: parseInt(counts[0]?.converted || '0', 10),
+      shiftedCount: parseInt(counts[0]?.shifted || '0', 10),
       topStates: states.map((s) => ({ state: s.state, count: parseInt(s.count, 10) })),
       topCategories: categories.map((c) => ({ category: c.category, count: parseInt(c.count, 10) })),
     };
@@ -183,52 +381,216 @@ export async function getColdDirectoryStatsAction(): Promise<ColdDirectoryStats>
       totalCount: 0,
       pendingCount: 0,
       dispatchedCount: 0,
-      convertedCount: 0,
+      shiftedCount: 0,
       topStates: [],
       topCategories: [],
     };
   }
 }
 
-export async function dispatchColdLeadsAction(params: {
-  leadIds?: string[];
-  limit?: number;
-  state?: string;
-  category?: string;
+// ---------------------------------------------------------------------------
+// 4. INTER-DIRECTORY SHIFTING (OPTION A: MOVE)
+// ---------------------------------------------------------------------------
+export async function shiftColdLeadAction(params: {
+  id: string;
+  sourceType: 'vendor' | 'buyer';
 }) {
   if (!coldSql) {
     return { success: false, error: 'COLD_DATABASE_URL is not configured.' };
   }
 
   try {
-    // 1. Fetch leads to dispatch
-    let leadsToDispatch: ColdVendor[] = [];
-
-    if (params.leadIds && params.leadIds.length > 0) {
-      leadsToDispatch = await coldSql<ColdVendor[]>`
-        SELECT * FROM cold_vendors 
-        WHERE id = ANY(${params.leadIds}) AND status = 'pending'
-        LIMIT 5000;
+    if (params.sourceType === 'buyer') {
+      // 1. Shift Buyer -> Seller (Vendor)
+      const buyers = await coldSql<ColdBuyer[]>`
+        SELECT * FROM cold_buyers WHERE id = ${params.id} LIMIT 1;
       `;
+      if (buyers.length === 0) {
+        return { success: false, error: 'Buyer record not found.' };
+      }
+      const b = buyers[0];
+      const targetPhone = b.phone || b.mobile || `+910000${Math.floor(100000 + Math.random() * 900000)}`;
+
+      // Insert into cold_vendors
+      await coldSql`
+        INSERT INTO cold_vendors (
+          company_name, phone, primary_email, city, state, category, status
+        ) VALUES (
+          ${b.company_name},
+          ${targetPhone},
+          ${b.email},
+          ${b.city},
+          ${b.state},
+          ${b.industry || 'General'},
+          'pending'
+        )
+        ON CONFLICT (phone) DO UPDATE 
+        SET status = 'pending', company_name = EXCLUDED.company_name;
+      `;
+
+      // Update source status to 'shifted'
+      await coldSql`
+        UPDATE cold_buyers 
+        SET status = 'shifted' 
+        WHERE id = ${params.id};
+      `;
+
+      safeRevalidatePath('/directory');
+      return { success: true, message: `Successfully moved "${b.company_name}" to Sellers Directory.` };
     } else {
-      const batchSize = Math.min(Math.max(params.limit || 500, 50), 5000);
-      let filterClause = coldSql`WHERE status = 'pending'`;
-      if (params.state && params.state !== 'all') {
-        filterClause = coldSql`${filterClause} AND state = ${params.state}`;
-      }
-      if (params.category && params.category !== 'all') {
-        filterClause = coldSql`${filterClause} AND category = ${params.category}`;
-      }
-
-      leadsToDispatch = await coldSql<ColdVendor[]>`
-        SELECT * FROM cold_vendors 
-        ${filterClause}
-        ORDER BY created_at ASC 
-        LIMIT ${batchSize};
+      // 2. Shift Seller (Vendor) -> Buyer
+      const vendors = await coldSql<ColdVendor[]>`
+        SELECT * FROM cold_vendors WHERE id = ${params.id} LIMIT 1;
       `;
+      if (vendors.length === 0) {
+        return { success: false, error: 'Vendor record not found.' };
+      }
+      const v = vendors[0];
+
+      // Insert into cold_buyers
+      await coldSql`
+        INSERT INTO cold_buyers (
+          company_name, contact_name, job_title, email, phone, city, state, country, industry, status
+        ) VALUES (
+          ${v.company_name},
+          'Procurement / Primary Contact',
+          'Procurement Lead',
+          ${v.primary_email || v.alternate_email || null},
+          ${v.phone},
+          ${v.city},
+          ${v.state},
+          'India',
+          ${v.category || 'General'},
+          'pending'
+        )
+        ON CONFLICT (email) WHERE email IS NOT NULL DO NOTHING;
+      `;
+
+      // Update source status to 'shifted'
+      await coldSql`
+        UPDATE cold_vendors 
+        SET status = 'shifted' 
+        WHERE id = ${params.id};
+      `;
+
+      safeRevalidatePath('/directory');
+      return { success: true, message: `Successfully moved "${v.company_name}" to Buyers Directory.` };
+    }
+  } catch (error: unknown) {
+    console.error('Error shifting lead:', error);
+    const message = error instanceof Error ? error.message : 'Failed to shift record across directories.';
+    return { success: false, error: message };
+  }
+}
+
+export async function bulkShiftColdLeadsAction(params: {
+  ids: string[];
+  sourceType: 'vendor' | 'buyer';
+}) {
+  if (!coldSql) {
+    return { success: false, error: 'COLD_DATABASE_URL is not configured.' };
+  }
+
+  if (!params.ids || params.ids.length === 0) {
+    return { success: false, error: 'No records selected to shift.' };
+  }
+
+  try {
+    let shiftedCount = 0;
+    for (const id of params.ids) {
+      const res = await shiftColdLeadAction({ id, sourceType: params.sourceType });
+      if (res.success) shiftedCount++;
     }
 
-    if (leadsToDispatch.length === 0) {
+    safeRevalidatePath('/directory');
+    return {
+      success: true,
+      shiftedCount,
+      message: `Successfully shifted ${shiftedCount} records to the ${params.sourceType === 'buyer' ? 'Sellers' : 'Buyers'} directory.`,
+    };
+  } catch (error: unknown) {
+    console.error('Error in bulk shift:', error);
+    return { success: false, error: 'Failed to complete bulk shift.' };
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 5. CRM REGISTRATION / DISPATCH (COLD -> HOT CRM)
+// ---------------------------------------------------------------------------
+export async function dispatchColdLeadsAction(params: {
+  leadIds?: string[];
+  sourceType?: 'vendor' | 'buyer';
+  targetRole?: 'buyer' | 'seller' | 'both';
+  teamId?: string;
+  limit?: number;
+  state?: string;
+  category?: string;
+  industry?: string;
+}) {
+  if (!coldSql) {
+    return { success: false, error: 'COLD_DATABASE_URL is not configured.' };
+  }
+
+  const sourceType = params.sourceType || 'vendor';
+  const targetRole = params.targetRole || (sourceType === 'buyer' ? 'buyer' : 'seller');
+
+  let neonPg: ReturnType<typeof postgres> | null = null;
+
+  try {
+    // 1. Fetch leads to dispatch from Supabase
+    let rawVendors: ColdVendor[] = [];
+    let rawBuyers: ColdBuyer[] = [];
+
+    if (sourceType === 'buyer') {
+      if (params.leadIds && params.leadIds.length > 0) {
+        rawBuyers = await coldSql<ColdBuyer[]>`
+          SELECT * FROM cold_buyers 
+          WHERE id = ANY(${params.leadIds}) AND status = 'pending'
+          LIMIT 5000;
+        `;
+      } else {
+        const batchSize = Math.min(Math.max(params.limit || 500, 50), 5000);
+        let filterClause = coldSql`WHERE status = 'pending'`;
+        if (params.state && params.state !== 'all') {
+          filterClause = coldSql`${filterClause} AND state = ${params.state}`;
+        }
+        if (params.industry && params.industry !== 'all') {
+          filterClause = coldSql`${filterClause} AND industry = ${params.industry}`;
+        }
+        rawBuyers = await coldSql<ColdBuyer[]>`
+          SELECT * FROM cold_buyers 
+          ${filterClause}
+          ORDER BY created_at ASC 
+          LIMIT ${batchSize};
+        `;
+      }
+    } else {
+      if (params.leadIds && params.leadIds.length > 0) {
+        rawVendors = await coldSql<ColdVendor[]>`
+          SELECT * FROM cold_vendors 
+          WHERE id = ANY(${params.leadIds}) AND status = 'pending'
+          LIMIT 5000;
+        `;
+      } else {
+        const batchSize = Math.min(Math.max(params.limit || 500, 50), 5000);
+        let filterClause = coldSql`WHERE status = 'pending'`;
+        if (params.state && params.state !== 'all') {
+          filterClause = coldSql`${filterClause} AND state = ${params.state}`;
+        }
+        if (params.category && params.category !== 'all') {
+          filterClause = coldSql`${filterClause} AND category = ${params.category}`;
+        }
+        rawVendors = await coldSql<ColdVendor[]>`
+          SELECT * FROM cold_vendors 
+          ${filterClause}
+          ORDER BY created_at ASC 
+          LIMIT ${batchSize};
+        `;
+      }
+    }
+
+    const totalCount = sourceType === 'buyer' ? rawBuyers.length : rawVendors.length;
+    if (totalCount === 0) {
       return { success: false, error: 'No matching pending cold leads found to dispatch.' };
     }
 
@@ -241,21 +603,33 @@ export async function dispatchColdLeadsAction(params: {
 
     const ownerId = govardhanUser?.id || null;
 
-    // 3. Insert into Neon
-    const neonPg = postgres(process.env.DATABASE_URL!, { ssl: 'require', max: 2 });
+    // 3. Connect to Neon
+    neonPg = postgres(process.env.DATABASE_URL!, { ssl: 'require', max: 2 });
 
-    const companyRows = leadsToDispatch.map((l) => ({
-      name: l.company_name,
-      normalised_name: normalizeCompanyName(l.company_name).slice(0, 255),
-      city: l.city,
-      state: l.state,
-      pincode: l.pincode,
-      category: 'seller',
-      website: l.website,
-    }));
+    // Normalize companies to insert
+    const companyRows = sourceType === 'buyer'
+      ? rawBuyers.map((b) => ({
+          name: b.company_name,
+          normalised_name: normalizeCompanyName(b.company_name).slice(0, 255),
+          city: b.city,
+          state: b.state,
+          industry: b.industry,
+          category: targetRole === 'seller' ? 'seller' : (targetRole === 'both' ? 'both' : 'buyer'),
+        }))
+      : rawVendors.map((v) => ({
+          name: v.company_name,
+          normalised_name: normalizeCompanyName(v.company_name).slice(0, 255),
+          city: v.city,
+          state: v.state,
+          pincode: v.pincode,
+          industry: v.category,
+          category: targetRole === 'buyer' ? 'buyer' : (targetRole === 'both' ? 'both' : 'seller'),
+          website: v.website,
+        }));
 
     const insertedCompanies = await neonPg`
-      INSERT INTO companies ${neonPg(companyRows, 'name', 'normalised_name', 'city', 'state', 'pincode', 'category', 'website')}
+      INSERT INTO companies ${neonPg(companyRows, 'name', 'normalised_name', 'city', 'state', 'industry', 'category')}
+      ON CONFLICT DO NOTHING
       RETURNING id, normalised_name;
     `;
 
@@ -264,40 +638,67 @@ export async function dispatchColdLeadsAction(params: {
       compMap.set(c.normalised_name, c.id);
     }
 
-    const contactRows = leadsToDispatch.map((l) => {
-      const norm = normalizeCompanyName(l.company_name).slice(0, 255);
-      const compId = compMap.get(norm) || null;
-      return {
-        contact_type: 'seller',
-        first_name: l.company_name.slice(0, 100),
-        last_name: '',
-        primary_phone: l.phone,
-        primary_email: l.primary_email,
-        company_id: compId,
-        city: l.city,
-        state: l.state,
-        pincode: l.pincode,
-        source: 'cold_database',
-        source_detail: 'supabase_live_dispatch',
-        owner_id: ownerId,
-        lifecycle_stage: 'lead',
-        tags: ['cold_db_seller', 'subteam_2_cold_db_sellers'],
-        custom_fields: JSON.stringify({ category: l.category }),
-      };
-    });
+    // Prepare contact rows
+    const now = new Date();
+    const contactRows = sourceType === 'buyer'
+      ? rawBuyers.map((b) => {
+          const norm = normalizeCompanyName(b.company_name).slice(0, 255);
+          const compId = compMap.get(norm) || null;
+          const phone = b.phone || b.mobile || '+910000000000';
+          return {
+            contact_type: targetRole,
+            first_name: (b.contact_name || b.company_name).slice(0, 100),
+            last_name: '',
+            designation: b.job_title?.slice(0, 150) || null,
+            primary_phone: phone,
+            primary_email: b.email,
+            company_id: compId,
+            city: b.city,
+            state: b.state,
+            source: 'cold_database',
+            source_detail: 'supabase_buyer_dispatch',
+            owner_id: ownerId,
+            lifecycle_stage: 'lead',
+            tags: ['cold_db_buyer', `registered_${targetRole}`],
+            custom_fields: JSON.stringify({ industry: b.industry, original_role: 'buyer' }),
+          };
+        })
+      : rawVendors.map((v) => {
+          const norm = normalizeCompanyName(v.company_name).slice(0, 255);
+          const compId = compMap.get(norm) || null;
+          return {
+            contact_type: targetRole,
+            first_name: v.company_name.slice(0, 100),
+            last_name: '',
+            designation: 'Vendor Contact',
+            primary_phone: v.phone,
+            primary_email: v.primary_email,
+            company_id: compId,
+            city: v.city,
+            state: v.state,
+            pincode: v.pincode,
+            source: 'cold_database',
+            source_detail: 'supabase_vendor_dispatch',
+            owner_id: ownerId,
+            lifecycle_stage: 'lead',
+            tags: ['cold_db_seller', `registered_${targetRole}`],
+            custom_fields: JSON.stringify({ category: v.category, original_role: 'seller' }),
+          };
+        });
 
-    await neonPg`
+    // Insert contacts with smart conflict upgrade (if phone exists and has different role -> upgrade to 'both')
+    const insertedContacts = await neonPg`
       INSERT INTO contacts ${neonPg(
         contactRows,
         'contact_type',
         'first_name',
         'last_name',
+        'designation',
         'primary_phone',
         'primary_email',
         'company_id',
         'city',
         'state',
-        'pincode',
         'source',
         'source_detail',
         'owner_id',
@@ -305,29 +706,68 @@ export async function dispatchColdLeadsAction(params: {
         'tags',
         'custom_fields'
       )}
-      ON CONFLICT (primary_phone) WHERE deleted_at IS NULL DO NOTHING;
+      ON CONFLICT (primary_phone) WHERE deleted_at IS NULL DO UPDATE
+      SET 
+        contact_type = CASE 
+          WHEN contacts.contact_type != EXCLUDED.contact_type THEN 'both'::contact_type
+          ELSE contacts.contact_type 
+        END,
+        updated_at = now()
+      RETURNING id, contact_type;
     `;
+
+    // Ensure platform_status reflects today's registration date & role
+    if (insertedContacts.length > 0) {
+      const statusRows = insertedContacts.map((c) => ({
+        contact_id: c.id,
+        registered_as: c.contact_type,
+        registered_at: now,
+        registration_source: `cold_directory_${sourceType}_dispatch`,
+      }));
+
+      await neonPg`
+        INSERT INTO platform_status ${neonPg(statusRows, 'contact_id', 'registered_as', 'registered_at', 'registration_source')}
+        ON CONFLICT (contact_id) DO UPDATE
+        SET 
+          registered_as = EXCLUDED.registered_as,
+          registered_at = COALESCE(platform_status.registered_at, EXCLUDED.registered_at);
+      `;
+    }
 
     // 4. Mark dispatched in Supabase
-    const dispatchedIds = leadsToDispatch.map((l) => l.id);
-    await coldSql`
-      UPDATE cold_vendors 
-      SET status = 'dispatched', dispatched_at = now() 
-      WHERE id = ANY(${dispatchedIds});
-    `;
+    if (sourceType === 'buyer') {
+      const dispatchedIds = rawBuyers.map((b) => b.id);
+      await coldSql`
+        UPDATE cold_buyers 
+        SET status = 'dispatched', dispatched_at = now() 
+        WHERE id = ANY(${dispatchedIds});
+      `;
+    } else {
+      const dispatchedIds = rawVendors.map((v) => v.id);
+      await coldSql`
+        UPDATE cold_vendors 
+        SET status = 'dispatched', dispatched_at = now() 
+        WHERE id = ANY(${dispatchedIds});
+      `;
+    }
 
-    await neonPg.end();
-
-    revalidatePath('/contacts');
-    revalidatePath('/directory');
-    revalidatePath('/calling');
+    safeRevalidatePath('/contacts');
+    safeRevalidatePath('/directory');
+    safeRevalidatePath('/calling');
 
     return {
       success: true,
-      dispatchedCount: leadsToDispatch.length,
+      dispatchedCount: totalCount,
+      roleAssigned: targetRole,
+      message: `Successfully registered and dispatched ${totalCount} leads as ${targetRole.toUpperCase()} to Govardhan Team.`,
     };
-  } catch (error) {
+  } catch (error: unknown) {
     console.error('Error dispatching leads to Neon:', error);
-    return { success: false, error: 'Failed to dispatch leads to live queue.' };
+    const message = error instanceof Error ? error.message : 'Failed to dispatch leads to live queue.';
+    return { success: false, error: message };
+  } finally {
+    if (neonPg) {
+      await neonPg.end().catch(() => {});
+    }
   }
 }
