@@ -14,6 +14,7 @@ import {
   BarChart3,
   Settings,
   ChevronDown,
+  Database,
 } from 'lucide-react';
 
 interface SidebarProps {
@@ -55,6 +56,13 @@ function SidebarContent({ role }: SidebarProps) {
       title: 'Contacts Grid',
       href: '/contacts',
       icon: Users,
+      roles: ['admin', 'manager', 'team_lead', 'caller'],
+    },
+    {
+      title: 'Vendor Directory',
+      href: '/directory',
+      icon: Database,
+      badge: '614k',
       roles: ['admin', 'manager', 'team_lead', 'caller'],
     },
     {
