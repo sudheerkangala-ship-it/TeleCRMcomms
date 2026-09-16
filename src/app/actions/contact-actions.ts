@@ -41,7 +41,7 @@ export interface ContactsQueryParams {
   limit?: number;
   offset?: number;
   search?: string;
-  contactType?: 'buyer' | 'seller' | 'both' | 'unknown';
+  contactType?: 'buyer' | 'seller' | 'both' | 'unknown' | 'all';
   state?: string;
   lifecycleStage?: string;
   ownerId?: string;
@@ -104,8 +104,41 @@ export async function getContactsPaginated(params: ContactsQueryParams = {}) {
     conditions.push(eq(contacts.ownerId, ownerId));
   }
 
-  if (contactType) {
-    conditions.push(eq(contacts.contactType, contactType));
+  if (contactType && (contactType as string) !== 'all') {
+    if (contactType === 'buyer') {
+      conditions.push(
+        or(
+          eq(contacts.contactType, 'buyer'),
+          eq(platformStatus.registeredAs, 'buyer')
+        )!
+      );
+    } else {
+      conditions.push(eq(contacts.contactType, contactType as 'seller' | 'both' | 'unknown'));
+    }
+  }
+  if (registeredAs && registeredAs !== 'all') {
+    conditions.push(eq(platformStatus.registeredAs, registeredAs as 'none' | 'buyer' | 'seller' | 'both'));
+  }
+  if (rfqStatus && rfqStatus !== 'all') {
+    if (rfqStatus === 'rfq_raised') {
+      conditions.push(
+        or(
+          eq(platformStatus.rfqStatus, 'rfq_raised'),
+          sql`${platformStatus.rfqCount} > 0`,
+          eq(platformStatus.hasRaisedRfq, true)
+        )!
+      );
+    } else if (rfqStatus === 'not_raised') {
+      conditions.push(
+        and(
+          or(isNull(platformStatus.hasRaisedRfq), eq(platformStatus.hasRaisedRfq, false)),
+          or(isNull(platformStatus.rfqCount), eq(platformStatus.rfqCount, 0))
+        )!
+      );
+    }
+  }
+  if (interestLevel && (interestLevel as string) !== 'all') {
+    conditions.push(eq(platformStatus.interestLevel, interestLevel));
   }
   if (state) {
     conditions.push(eq(contacts.state, state));
@@ -196,6 +229,7 @@ export async function getContactsPaginated(params: ContactsQueryParams = {}) {
     const [{ count }] = await db
       .select({ count: sql<number>`count(*)::int` })
       .from(contacts)
+      .leftJoin(platformStatus, eq(contacts.id, platformStatus.contactId))
       .where(and(...conditions));
 
     const sanitizedRows = rows.map((row) => ({
@@ -219,6 +253,32 @@ export async function getContactsPaginated(params: ContactsQueryParams = {}) {
       offset,
       hasMore: false,
     };
+  }
+}
+
+export async function getContactTypeCountsAction() {
+  const currentUser = await getCurrentUser();
+  if (!currentUser) throw new Error('UNAUTHORIZED');
+
+  try {
+    const [stats] = await db
+      .select({
+        total: sql<number>`count(*)::int`,
+        buyers: sql<number>`count(CASE WHEN ${contacts.contactType} = 'buyer' OR ${platformStatus.registeredAs} = 'buyer' THEN 1 END)::int`,
+        sellers: sql<number>`count(CASE WHEN ${contacts.contactType} = 'seller' THEN 1 END)::int`,
+      })
+      .from(contacts)
+      .leftJoin(platformStatus, eq(contacts.id, platformStatus.contactId))
+      .where(isNull(contacts.deletedAt));
+
+    return {
+      total: stats?.total || 0,
+      buyers: stats?.buyers || 0,
+      sellers: stats?.sellers || 0,
+    };
+  } catch (err) {
+    console.error('Failed to get contact type counts:', err);
+    return { total: 0, buyers: 0, sellers: 0 };
   }
 }
 

@@ -2,6 +2,7 @@
 
 import { useState, useTransition, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -19,6 +20,7 @@ import {
   FileText,
   ShoppingBag,
   Store,
+  Briefcase,
   Layers,
   ShieldCheck,
   Check,
@@ -28,8 +30,13 @@ import {
   Trash2,
   Database,
   Users,
+  ChevronLeft,
+  ChevronRight,
+  SlidersHorizontal,
+  RefreshCw,
 } from 'lucide-react';
 import Papa from 'papaparse';
+import { toast } from 'sonner';
 import { formatDate } from '@/lib/utils';
 import { UserRole, hasPermission } from '@/lib/auth/roles';
 import {
@@ -38,6 +45,7 @@ import {
   deleteContactsAction,
   getContactsActiveActivitySummary,
   updateContactMarketplaceIntelAction,
+  getContactsPaginated,
 } from '@/app/actions/contact-actions';
 import { CANONICAL_INDIAN_STATES, CANONICAL_HOURLY_SLOTS } from '@/lib/ingest/normalizer';
 import { ColumnFilter, type ColumnDefinition } from '@/components/ui/column-filter';
@@ -102,6 +110,8 @@ export interface ContactRow {
 interface ContactsClientProps {
   initialContacts: ContactRow[];
   totalCount: number;
+  counts?: { total: number; buyers: number; sellers: number };
+  initialTab?: 'all' | 'buyer' | 'seller';
   currentUserRole: UserRole;
   callers: Array<{ id: string; name: string }>;
 }
@@ -109,10 +119,17 @@ interface ContactsClientProps {
 export function ContactsClient({
   initialContacts,
   totalCount,
+  counts,
+  initialTab = 'all',
   currentUserRole,
   callers,
 }: ContactsClientProps) {
+  const router = useRouter();
+  const [activeTab, setActiveTab] = useState<'all' | 'buyer' | 'seller'>(initialTab);
   const [contactsList, setContactsList] = useState<ContactRow[]>(initialContacts);
+  const [currentTotal, setCurrentTotal] = useState<number>(totalCount);
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [isLoading, setIsLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [drawerContactId, setDrawerContactId] = useState<string | null>(null);
   const [editingContact, setEditingContact] = useState<ContactRow | null>(null);
@@ -132,15 +149,60 @@ export function ContactsClient({
   const [responseFilter, setResponseFilter] = useState('all');
   const [isPending, startTransition] = useTransition();
 
+  const totalPages = Math.max(1, Math.ceil(currentTotal / 50));
+
+  const fetchContacts = async (
+    tab: 'all' | 'buyer' | 'seller',
+    page: number,
+    query?: string
+  ) => {
+    setIsLoading(true);
+    try {
+      const res = await getContactsPaginated({
+        limit: 50,
+        offset: (page - 1) * 50,
+        contactType: tab === 'all' ? undefined : tab,
+        search: query !== undefined ? query : searchQuery,
+      });
+      setContactsList(res.items as ContactRow[]);
+      setCurrentTotal(res.totalCount);
+      setCurrentPage(page);
+      setSelectedIds([]);
+    } catch (err) {
+      console.error('Failed to load contacts:', err);
+      toast.error('Failed to load contacts');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleTabSwitch = (newTab: 'all' | 'buyer' | 'seller') => {
+    setActiveTab(newTab);
+    const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
+    if (newTab === 'all') {
+      params.delete('type');
+    } else {
+      params.set('type', newTab);
+    }
+    const queryString = params.toString();
+    router.replace(`/contacts${queryString ? `?${queryString}` : ''}`, { scroll: false });
+    fetchContacts(newTab, 1, searchQuery);
+  };
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    fetchContacts(activeTab, 1, searchQuery);
+  };
+
   const isColVisible = (id: string) => visibleColumns.includes(id);
 
   // Filter contacts locally across all dimensions
   const filtered = contactsList.filter((c) => {
     // 1. Role Filter
     if (roleFilter !== 'all') {
-      if (roleFilter === 'buyer' && c.contactType !== 'buyer') return false;
-      if (roleFilter === 'seller' && c.contactType !== 'seller') return false;
-      if (roleFilter === 'both' && c.contactType !== 'both') return false;
+      if (roleFilter === 'buyer' && c.contactType !== 'buyer' && c.platformRegisteredAs !== 'buyer') return false;
+      if (roleFilter === 'seller' && c.contactType !== 'seller' && c.platformRegisteredAs !== 'seller') return false;
+      if (roleFilter === 'both' && c.contactType !== 'both' && c.platformRegisteredAs !== 'both') return false;
     }
     // 2. Hourly Slot Filter
     if (slotFilter !== 'all' && !(c.timeSlot || '').toLowerCase().includes(slotFilter.toLowerCase())) {
@@ -432,52 +494,189 @@ export function ContactsClient({
         </Link>
       </div>
 
-      {/* Top Action Header */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="text-xs text-zinc-500">
-          Showing <strong className="text-zinc-800 dark:text-zinc-200">{filtered.length}</strong> of{' '}
-          <strong>{totalCount}</strong> B2B leads
+      {/* Primary Segment Navigation: All Contacts vs Registered Buyers vs Registered Sellers */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-white dark:bg-zinc-900 p-2.5 rounded-lg border border-zinc-200 dark:border-zinc-800 shadow-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Tab 1: All Contacts */}
+          <button
+            type="button"
+            onClick={() => handleTabSwitch('all')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all border ${
+              activeTab === 'all'
+                ? 'bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900 border-zinc-900 dark:border-zinc-100 shadow-xs'
+                : 'bg-zinc-50 dark:bg-zinc-800/60 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>All Registered</span>
+            <Badge
+              variant="outline"
+              className={`font-mono text-[10px] px-1.5 py-0.5 ${
+                activeTab === 'all'
+                  ? 'bg-zinc-700 text-zinc-100 border-zinc-600 dark:bg-zinc-300 dark:text-zinc-800'
+                  : 'bg-zinc-200/70 dark:bg-zinc-700 text-zinc-600 dark:text-zinc-300 border-zinc-300 dark:border-zinc-600'
+              }`}
+            >
+              {(counts?.total ?? totalCount).toLocaleString()}
+            </Badge>
+          </button>
+
+          {/* Tab 2: Registered Buyers */}
+          <button
+            type="button"
+            onClick={() => handleTabSwitch('buyer')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all border ${
+              activeTab === 'buyer'
+                ? 'bg-sky-50 dark:bg-sky-950/50 text-sky-800 dark:text-sky-300 border-sky-300 dark:border-sky-700 shadow-xs ring-1 ring-sky-400/30'
+                : 'bg-zinc-50 dark:bg-zinc-800/60 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 hover:bg-sky-50/50 dark:hover:bg-sky-950/20'
+            }`}
+          >
+            <Briefcase className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+            <span>Registered Buyers</span>
+            <Badge
+              variant="outline"
+              className={`font-mono text-[10px] px-1.5 py-0.5 ${
+                activeTab === 'buyer'
+                  ? 'bg-sky-200/80 dark:bg-sky-800/60 text-sky-900 dark:text-sky-200 border-sky-300 dark:border-sky-600'
+                  : 'bg-sky-100/70 dark:bg-sky-900/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800'
+              }`}
+            >
+              {(counts?.buyers ?? 1814).toLocaleString()}
+            </Badge>
+          </button>
+
+          {/* Tab 3: Registered Sellers */}
+          <button
+            type="button"
+            onClick={() => handleTabSwitch('seller')}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-semibold transition-all border ${
+              activeTab === 'seller'
+                ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-700 shadow-xs ring-1 ring-amber-400/30'
+                : 'bg-zinc-50 dark:bg-zinc-800/60 text-zinc-600 dark:text-zinc-400 border-zinc-200 dark:border-zinc-700 hover:bg-amber-50/50 dark:hover:bg-amber-950/20'
+            }`}
+          >
+            <Store className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+            <span>Registered Sellers</span>
+            <Badge
+              variant="outline"
+              className={`font-mono text-[10px] px-1.5 py-0.5 ${
+                activeTab === 'seller'
+                  ? 'bg-amber-200/80 dark:bg-amber-800/60 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-600'
+                  : 'bg-amber-100/70 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'
+              }`}
+            >
+              {(counts?.sellers ?? 27259).toLocaleString()}
+            </Badge>
+          </button>
         </div>
 
+        {/* Quick action buttons */}
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
             size="sm"
             onClick={handleExportCsv}
-            className="flex items-center gap-1.5 text-xs"
+            className="flex items-center gap-1.5 text-xs h-8"
           >
             <Download className="w-3.5 h-3.5 text-emerald-600" />
-            Export CSV Sheet
+            <span>Export CSV</span>
           </Button>
 
           <Link href="/admin/merge-queue">
-            <Button variant="outline" size="sm" className="flex items-center gap-1.5 text-xs">
+            <Button variant="outline" size="sm" className="flex items-center gap-1.5 text-xs h-8">
               <GitMerge className="w-3.5 h-3.5 text-purple-500" />
-              Merge Queue
+              <span>Merge Queue</span>
             </Button>
           </Link>
 
           <Link href="/contacts/import">
-            <Button size="sm" className="flex items-center gap-1.5 bg-[#FF4D00] hover:bg-[#E04400] text-white text-xs font-semibold shadow-sm">
+            <Button size="sm" className="flex items-center gap-1.5 bg-[#FF4D00] hover:bg-[#E04400] text-white text-xs font-semibold shadow-xs h-8">
               <Upload className="w-3.5 h-3.5" />
-              Import 18-Col Sheet
+              <span>Import Sheet</span>
             </Button>
           </Link>
         </div>
       </div>
 
+      {/* Quick Overview Cards for Registered Contacts */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="p-3 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Total Registered</span>
+            <Users className="w-3.5 h-3.5 text-zinc-400" />
+          </div>
+          <div className="mt-1 text-lg font-bold text-zinc-900 dark:text-zinc-50 font-mono">
+            {(counts?.total ?? totalCount).toLocaleString()}
+          </div>
+          <div className="text-[10px] text-zinc-400 mt-0.5">Live in PostgreSQL DB</div>
+        </div>
+
+        <div className="p-3 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Registered Buyers</span>
+            <Briefcase className="w-3.5 h-3.5 text-sky-500" />
+          </div>
+          <div className="mt-1 text-lg font-bold text-sky-600 dark:text-sky-400 font-mono">
+            {(counts?.buyers ?? 1814).toLocaleString()}
+          </div>
+          <div className="text-[10px] text-zinc-400 mt-0.5">Procurement buyers</div>
+        </div>
+
+        <div className="p-3 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Registered Sellers</span>
+            <Store className="w-3.5 h-3.5 text-amber-500" />
+          </div>
+          <div className="mt-1 text-lg font-bold text-amber-600 dark:text-amber-400 font-mono">
+            {(counts?.sellers ?? 27259).toLocaleString()}
+          </div>
+          <div className="text-[10px] text-zinc-400 mt-0.5">Govardhan Team queue</div>
+        </div>
+
+        <div className="p-3 bg-white dark:bg-zinc-900 rounded-lg border border-zinc-200 dark:border-zinc-800 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400">Active View</span>
+            <SlidersHorizontal className="w-3.5 h-3.5 text-purple-500" />
+          </div>
+          <div className="mt-1 text-lg font-bold text-purple-600 dark:text-purple-400 font-mono">
+            {activeTab === 'all' ? 'All Contacts' : activeTab === 'buyer' ? 'Buyers' : 'Sellers'}
+          </div>
+          <div className="text-[10px] text-zinc-400 mt-0.5 font-mono">{currentTotal.toLocaleString()} records</div>
+        </div>
+      </div>
+
       {/* Multi-Parameter Telecaller & Cold Calling Filter Bar */}
       <div className="p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-sm space-y-2.5">
-        <div className="relative w-full">
-          <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-          <input
-            type="text"
-            placeholder="Search by name, role (buyer/seller), title, mobile, company, assignee, or products..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full h-8 pl-8 pr-3 text-xs rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 focus:outline-none focus:ring-1 focus:ring-blue-500"
-          />
-        </div>
+        <form onSubmit={handleSearchSubmit} className="relative w-full flex items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
+            <input
+              type="text"
+              placeholder="Search by name, role (buyer/seller), title, mobile, company, assignee, or products (Press Enter)..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full h-8 pl-8 pr-3 text-xs rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 focus:outline-none focus:ring-1 focus:ring-blue-500"
+            />
+          </div>
+          <Button type="submit" size="sm" variant="secondary" className="h-8 px-3 text-xs gap-1.5">
+            {isLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+            <span>Search</span>
+          </Button>
+          {searchQuery && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setSearchQuery('');
+                fetchContacts(activeTab, 1, '');
+              }}
+              className="h-8 px-2 text-xs text-zinc-500"
+            >
+              Clear
+            </Button>
+          )}
+        </form>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs">
           {/* 1. Contact Role Filter */}
@@ -1022,6 +1221,54 @@ export function ContactsClient({
         </div>
       </div>
 
+      {/* Pagination Controls Bar */}
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-3 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xs">
+        <div className="text-xs text-zinc-500 font-medium">
+          Showing <span className="font-semibold text-zinc-900 dark:text-zinc-100 font-mono">{currentTotal === 0 ? 0 : (currentPage - 1) * 50 + 1}</span> to{' '}
+          <span className="font-semibold text-zinc-900 dark:text-zinc-100 font-mono">{Math.min(currentPage * 50, currentTotal)}</span> of{' '}
+          <span className="font-semibold text-zinc-900 dark:text-zinc-100 font-mono">{currentTotal.toLocaleString()}</span> {activeTab === 'buyer' ? 'registered buyers' : activeTab === 'seller' ? 'registered sellers' : 'contacts'}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fetchContacts(activeTab, currentPage - 1)}
+            disabled={currentPage <= 1 || isLoading}
+            className="h-8 px-2.5 text-xs gap-1"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+            <span>Previous</span>
+          </Button>
+
+          <div className="text-xs font-mono px-2.5 py-1 bg-zinc-100 dark:bg-zinc-800 rounded border border-zinc-200 dark:border-zinc-700 text-zinc-700 dark:text-zinc-300 font-medium">
+            Page {currentPage} of {totalPages}
+          </div>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => fetchContacts(activeTab, currentPage + 1)}
+            disabled={currentPage >= totalPages || isLoading}
+            className="h-8 px-2.5 text-xs gap-1"
+          >
+            <span>Next</span>
+            <ChevronRight className="w-3.5 h-3.5" />
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => fetchContacts(activeTab, currentPage)}
+            disabled={isLoading}
+            className="h-8 w-8 p-0 text-zinc-500"
+            title="Refresh current page"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isLoading ? 'animate-spin' : ''}`} />
+          </Button>
+        </div>
+      </div>
+
       {/* Slide-over Contact 360 Drawer */}
       <Contact360Drawer
         contactId={drawerContactId}
@@ -1054,23 +1301,21 @@ interface MarketplaceIntelEditModalProps {
 }
 
 function MarketplaceIntelEditModal({ contact, onClose, onSaved }: MarketplaceIntelEditModalProps) {
-  if (!contact) return null;
-
   const [contactType, setContactType] = useState<'buyer' | 'seller' | 'both' | 'unknown'>(
-    (contact.contactType as any) || 'unknown'
+    (contact?.contactType as 'buyer' | 'seller' | 'both' | 'unknown') || 'unknown'
   );
   const [registeredAs, setRegisteredAs] = useState<'none' | 'buyer' | 'seller' | 'both'>(
-    (contact.platformRegisteredAs as any) || 'none'
+    (contact?.platformRegisteredAs as 'none' | 'buyer' | 'seller' | 'both') || 'none'
   );
   const [hasRaisedRfq, setHasRaisedRfq] = useState<boolean>(
-    contact.platformHasRfq || (contact.platformRfqCount ? contact.platformRfqCount > 0 : false)
+    Boolean(contact?.platformHasRfq || (contact?.platformRfqCount ? contact.platformRfqCount > 0 : false))
   );
-  const [rfqCount, setRfqCount] = useState<number>(contact.platformRfqCount || (hasRaisedRfq ? 1 : 0));
+  const [rfqCount, setRfqCount] = useState<number>(contact?.platformRfqCount || (contact?.platformHasRfq ? 1 : 0));
   const [hasQuoted, setHasQuoted] = useState<boolean>(
-    contact.platformHasQuoted || (contact.platformQuoteCount ? contact.platformQuoteCount > 0 : false)
+    Boolean(contact?.platformHasQuoted || (contact?.platformQuoteCount ? contact.platformQuoteCount > 0 : false))
   );
-  const [quoteCount, setQuoteCount] = useState<number>(contact.platformQuoteCount || (hasQuoted ? 1 : 0));
-  const [remarks, setRemarks] = useState<string>(contact.platformLastRemarks || '');
+  const [quoteCount, setQuoteCount] = useState<number>(contact?.platformQuoteCount || (contact?.platformHasQuoted ? 1 : 0));
+  const [remarks, setRemarks] = useState<string>(contact?.platformLastRemarks || '');
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -1082,6 +1327,8 @@ function MarketplaceIntelEditModal({ contact, onClose, onSaved }: MarketplaceInt
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
+
+  if (!contact) return null;
 
   const handleSave = async () => {
     setIsSaving(true);

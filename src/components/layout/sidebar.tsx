@@ -56,7 +56,13 @@ function SidebarContent({ role }: SidebarProps) {
       title: 'Contacts Grid',
       href: '/contacts',
       icon: Users,
+      badge: '29k',
       roles: ['admin', 'manager', 'team_lead', 'caller'],
+      children: [
+        { title: 'All Registered', href: '/contacts' },
+        { title: 'Registered Buyers (1.8k)', href: '/contacts?type=buyer' },
+        { title: 'Registered Sellers (27.2k)', href: '/contacts?type=seller' },
+      ],
     },
     {
       title: 'Master Directory',
