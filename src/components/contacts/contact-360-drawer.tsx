@@ -398,73 +398,137 @@ export function Contact360Drawer({
               {activeTab === 'platform' && (
                 <div className="space-y-3.5 text-xs">
                   <div className="p-3.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-3">
-                    <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
-                      <Layers className="w-4 h-4 text-blue-600" />
-                      Marketplace Procurement Profile
-                    </h3>
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-semibold text-zinc-900 dark:text-zinc-100 flex items-center gap-1.5">
+                        <Layers className="w-4 h-4 text-blue-600" />
+                        {contact?.contactType === 'buyer'
+                          ? 'Buyer Procurement & RFQ Profile'
+                          : contact?.contactType === 'seller'
+                          ? 'Seller Marketplace & Quotation Profile'
+                          : 'Marketplace Profile'}
+                      </h3>
+                      <Badge
+                        variant={platform?.registeredAs !== 'none' ? 'blue' : 'secondary'}
+                        className="capitalize"
+                      >
+                        {platform?.registeredAs && platform.registeredAs !== 'none'
+                          ? `Registered as ${platform.registeredAs}`
+                          : 'Unregistered'}
+                      </Badge>
+                    </div>
 
                     <div className="grid grid-cols-2 gap-3">
+                      {/* Registration Date */}
                       <div>
                         <span className="text-[10px] text-zinc-400 uppercase font-bold block">
-                          Registration Status
+                          {contact?.contactType === 'seller' ? 'Seller Registration Date' : 'Buyer Registration Date'}
                         </span>
-                        <Badge
-                          variant={platform?.registeredAs !== 'none' ? 'blue' : 'secondary'}
-                          className="capitalize mt-0.5"
-                        >
-                          {platform?.registeredAs || 'Not Registered'}
-                        </Badge>
+                        <span className="text-zinc-800 dark:text-zinc-200 font-mono font-medium block mt-0.5">
+                          {platform?.registeredAt ? formatDate(platform.registeredAt) : 'Not Registered'}
+                        </span>
                       </div>
 
-                      <div>
-                        <span className="text-[10px] text-zinc-400 uppercase font-bold block">
-                          Buyer RFQ Status
-                        </span>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <Badge variant={platform?.hasRaisedRfq ? 'blue' : 'outline'}>
-                            {platform?.hasRaisedRfq ? 'RFQ Raised' : 'No RFQ'}
-                          </Badge>
-                          {platform?.hasRaisedRfq && (
-                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-bold">
-                              Count: {platform?.rfqCount || 1}
-                            </span>
-                          )}
+                      {/* Buyer Section: RFQ Status & Count */}
+                      {contact?.contactType !== 'seller' && (
+                        <div>
+                          <span className="text-[10px] text-zinc-400 uppercase font-bold block">
+                            Buyer RFQ Status
+                          </span>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <Badge variant={platform?.hasRaisedRfq ? 'blue' : 'outline'}>
+                              {platform?.hasRaisedRfq ? 'RFQ Raised' : 'No RFQ'}
+                            </Badge>
+                            {platform?.hasRaisedRfq && (
+                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 font-bold">
+                                Count: {platform?.rfqCount || 1}
+                              </span>
+                            )}
+                          </div>
                         </div>
-                      </div>
+                      )}
 
-                      <div>
-                        <span className="text-[10px] text-zinc-400 uppercase font-bold block">
-                          Seller Quote Status
-                        </span>
-                        <div className="flex items-center gap-1.5 mt-0.5">
-                          <Badge variant={platform?.hasQuoted ? 'purple' : 'outline'}>
-                            {platform?.hasQuoted ? 'Quoted to RFQ' : 'No Quotes'}
-                          </Badge>
-                          {platform?.hasQuoted && (
-                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 font-bold">
-                              Count: {platform?.quoteCount || 1}
-                            </span>
-                          )}
+                      {/* Buyer Section: Last RFQ Raised Date */}
+                      {contact?.contactType !== 'seller' && (
+                        <div>
+                          <span className="text-[10px] text-zinc-400 uppercase font-bold block">
+                            Last RFQ Raised Date
+                          </span>
+                          <span className="text-zinc-800 dark:text-zinc-200 font-mono font-medium block mt-0.5">
+                            {platform?.lastRfqAt
+                              ? formatDate(platform.lastRfqAt)
+                              : platform?.firstRfqAt
+                              ? formatDate(platform.firstRfqAt)
+                              : '—'}
+                          </span>
                         </div>
-                      </div>
+                      )}
 
-                      <div className="col-span-2">
-                        <span className="text-[10px] text-zinc-400 uppercase font-bold block">
-                          Products Bought / Inquired
-                        </span>
-                        <p className="mt-0.5 text-zinc-800 dark:text-zinc-200 font-medium">
-                          {platform?.productsTheyBuy || 'Mild Steel Channels, Industrial Bearings, CNC Tooling'}
-                        </p>
-                      </div>
+                      {/* Seller Section: Quotation Status & Count */}
+                      {contact?.contactType !== 'buyer' && (
+                        <div>
+                          <span className="text-[10px] text-zinc-400 uppercase font-bold block">
+                            Seller Quote Status
+                          </span>
+                          <div className="flex items-center gap-1.5 mt-0.5">
+                            <Badge variant={platform?.hasQuoted ? 'purple' : 'outline'}>
+                              {platform?.hasQuoted ? 'Quoted to RFQ' : 'No Quotes'}
+                            </Badge>
+                            {platform?.hasQuoted && (
+                              <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 font-bold">
+                                Count: {platform?.quoteCount || 1}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
 
-                      <div className="col-span-2">
-                        <span className="text-[10px] text-zinc-400 uppercase font-bold block">
-                          Products Sold
-                        </span>
-                        <p className="mt-0.5 text-zinc-800 dark:text-zinc-200 font-medium">
-                          {platform?.productsTheySell || 'Fabricated Metal Parts, Fasteners'}
-                        </p>
-                      </div>
+                      {/* Seller Section: Quotation Sent Date */}
+                      {contact?.contactType !== 'buyer' && (
+                        <div>
+                          <span className="text-[10px] text-zinc-400 uppercase font-bold block">
+                            Quotation Sent Date
+                          </span>
+                          <span className="text-zinc-800 dark:text-zinc-200 font-mono font-medium block mt-0.5">
+                            {platform?.lastQuotedAt ? formatDate(platform.lastQuotedAt) : '—'}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Seller Section: For Which RFQ */}
+                      {contact?.contactType !== 'buyer' && (
+                        <div>
+                          <span className="text-[10px] text-zinc-400 uppercase font-bold block">
+                            Quoted For RFQ Ref
+                          </span>
+                          <span className="text-zinc-800 dark:text-zinc-200 font-mono font-medium block mt-0.5 truncate" title={platform?.quotedRfqRef || 'General Catalog Quote'}>
+                            {platform?.quotedRfqRef || 'General Catalog Quote'}
+                          </span>
+                        </div>
+                      )}
+
+                      {/* Products / Categories they buy (for buyers) */}
+                      {contact?.contactType !== 'seller' && (
+                        <div className="col-span-2">
+                          <span className="text-[10px] text-zinc-400 uppercase font-bold block">
+                            RFQ Products / Procurement Items
+                          </span>
+                          <p className="mt-0.5 text-zinc-800 dark:text-zinc-200 font-medium">
+                            {platform?.productsTheyBuy || contact?.products || '—'}
+                          </p>
+                        </div>
+                      )}
+
+                      {/* Products / Catalog they sell (for sellers) */}
+                      {contact?.contactType !== 'buyer' && (
+                        <div className="col-span-2">
+                          <span className="text-[10px] text-zinc-400 uppercase font-bold block">
+                            Seller Catalog / Products Quoted
+                          </span>
+                          <p className="mt-0.5 text-zinc-800 dark:text-zinc-200 font-medium">
+                            {platform?.productsTheySell || contact?.products || '—'}
+                          </p>
+                        </div>
+                      )}
 
                       {platform?.blockerReason && (
                         <div className="col-span-2 p-2.5 rounded bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/60">

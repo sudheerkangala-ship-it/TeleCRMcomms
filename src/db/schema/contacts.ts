@@ -137,6 +137,8 @@ export const platformStatus = pgTable('platform_status', {
   lastRfqAt: timestamp('last_rfq_at', { withTimezone: true }),
   hasQuoted: boolean('has_quoted').default(false).notNull(),
   quoteCount: integer('quote_count').default(0).notNull(),
+  lastQuotedAt: timestamp('last_quoted_at', { withTimezone: true }),
+  quotedRfqRef: varchar('quoted_rfq_ref', { length: 150 }),
   hasTransacted: boolean('has_transacted').default(false).notNull(),
   creditsPurchased: integer('credits_purchased').default(0).notNull(),
   subscriptionStatus: varchar('subscription_status', { length: 50 }),

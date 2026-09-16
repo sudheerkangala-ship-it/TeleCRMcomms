@@ -99,8 +99,18 @@ export async function processCsvImportStream(params: {
     const rawTimeSlot = mapping.timeSlot && row[mapping.timeSlot] ? normalizeHourlySlot(row[mapping.timeSlot]) : null;
     const rawConnected = mapping.connectedStatus ? row[mapping.connectedStatus]?.trim() : '';
     const rawRegStatus = mapping.registeredAs ? row[mapping.registeredAs]?.trim() : '';
+    const rawRegDate = mapping.registrationDate && row[mapping.registrationDate] ? new Date(row[mapping.registrationDate]) : null;
+    const parsedRegDate = rawRegDate && !isNaN(rawRegDate.getTime()) ? rawRegDate : null;
+
     const rawRfqStatus = mapping.rfqStatus ? row[mapping.rfqStatus]?.trim() : '';
     const rawRfqCount = mapping.rfqCount ? parseInt(row[mapping.rfqCount], 10) || 0 : 0;
+    const rawRfqDate = mapping.rfqDate && row[mapping.rfqDate] ? new Date(row[mapping.rfqDate]) : null;
+    const parsedRfqDate = rawRfqDate && !isNaN(rawRfqDate.getTime()) ? rawRfqDate : null;
+
+    const rawQuoteDate = mapping.quotationDate && row[mapping.quotationDate] ? new Date(row[mapping.quotationDate]) : null;
+    const parsedQuoteDate = rawQuoteDate && !isNaN(rawQuoteDate.getTime()) ? rawQuoteDate : null;
+    const rawQuotedRfqRef = mapping.quotedRfqRef ? row[mapping.quotedRfqRef]?.trim() : '';
+
     const rawResponse = mapping.response ? row[mapping.response]?.trim() : '';
     const rawRemarks = mapping.remarks ? row[mapping.remarks]?.trim() : '';
 
@@ -284,15 +294,23 @@ export async function processCsvImportStream(params: {
     // 9. Initialize Platform Status Record
     const hasRfq = /rfq raised/i.test(rawRfqStatus) || rawRfqCount > 0;
     const rfqStatusMapped = hasRfq ? 'rfq_raised' : 'not_raised_rfq';
+    const isSeller = contactTypeMapped === 'seller' || regMapped === 'seller';
+    const isBuyer = contactTypeMapped === 'buyer' || regMapped === 'buyer';
+    const hasQuoted = isSeller && (Boolean(parsedQuoteDate) || Boolean(rawQuotedRfqRef));
 
     await db.insert(platformStatus).values({
       contactId: newContactId,
       registeredAs: regMapped,
-      registeredAt: isRegistered ? (parsedLastCallDate || new Date()) : null,
+      registeredAt: isRegistered ? (parsedRegDate || parsedLastCallDate || new Date()) : null,
       rfqStatus: rfqStatusMapped,
       hasRaisedRfq: hasRfq,
       rfqCount: hasRfq && rawRfqCount === 0 ? 1 : rawRfqCount,
-      hasQuoted: false,
+      firstRfqAt: parsedRfqDate || (hasRfq ? parsedLastCallDate : null),
+      lastRfqAt: parsedRfqDate || (hasRfq ? parsedLastCallDate : null),
+      hasQuoted,
+      quoteCount: hasQuoted ? 1 : 0,
+      lastQuotedAt: parsedQuoteDate || null,
+      quotedRfqRef: rawQuotedRfqRef || null,
       hasTransacted: false,
       interestLevel: /not interested/i.test(rawResponse)
         ? 'dead'
@@ -302,7 +320,8 @@ export async function processCsvImportStream(params: {
       lastConnectedStatus: rawConnected || (parsedLastCallDate ? 'Connected' : null),
       lastResponse: rawResponse || null,
       lastRemarks: rawRemarks || null,
-      productsTheyBuy: rawProducts || null,
+      productsTheyBuy: isBuyer ? (rawProducts || null) : null,
+      productsTheySell: isSeller ? (rawProducts || null) : null,
       verifiedBy: uploadedBy || null,
       verifiedAt: new Date(),
     });

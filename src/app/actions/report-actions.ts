@@ -300,6 +300,16 @@ export async function getConversionFunnelReport(): Promise<{
       },
     ];
 
+    // Enforce monotonic funnel hierarchy: subsequent stages cannot exceed earlier stages
+    let runningCount = rawStages[0].count;
+    for (let i = 0; i < rawStages.length; i++) {
+      if (rawStages[i].count > runningCount) {
+        rawStages[i].count = runningCount;
+      } else {
+        runningCount = rawStages[i].count;
+      }
+    }
+
     const topCount = rawStages[0].count;
     const stages: FunnelStageItem[] = rawStages.map((st, idx) => {
       const prevCount = idx === 0 ? st.count : rawStages[idx - 1].count;

@@ -18,8 +18,12 @@ export interface ColumnMapping {
   timeSlot?: string;
   connectedStatus?: string;
   registeredAs?: string;
+  registrationDate?: string;
   rfqStatus?: string;
   rfqCount?: string;
+  rfqDate?: string;
+  quotationDate?: string;
+  quotedRfqRef?: string;
   response?: string;
   remarks?: string;
   interestLevel?: string;
