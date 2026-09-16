@@ -42,7 +42,10 @@ export async function getColdVendorsAction(params: ColdVendorFilter = {}) {
   const limit = Math.min(100, Math.max(10, params.limit || 50));
   const offset = (page - 1) * limit;
 
-  const search = params.search ? `%${params.search.trim().toLowerCase()}%` : null;
+  const rawSearch = params.search ? params.search.trim() : null;
+  const search = rawSearch ? `%${rawSearch.toLowerCase()}%` : null;
+  const digitsOnly = rawSearch ? rawSearch.replace(/\D/g, '') : '';
+  const phoneSearch = digitsOnly.length >= 4 ? `%${digitsOnly}%` : null;
   const state = params.state && params.state !== 'all' ? params.state : null;
   const category = params.category && params.category !== 'all' ? params.category : null;
   const status = params.status && params.status !== 'all' ? params.status : null;
@@ -51,12 +54,22 @@ export async function getColdVendorsAction(params: ColdVendorFilter = {}) {
     // Dynamic query building
     let whereClause = coldSql`WHERE 1=1`;
     if (search) {
-      whereClause = coldSql`${whereClause} AND (
-        LOWER(company_name) LIKE ${search} 
-        OR phone LIKE ${search} 
-        OR LOWER(city) LIKE ${search} 
-        OR LOWER(primary_email) LIKE ${search}
-      )`;
+      if (phoneSearch) {
+        whereClause = coldSql`${whereClause} AND (
+          LOWER(company_name) LIKE ${search} 
+          OR phone LIKE ${search} 
+          OR phone LIKE ${phoneSearch}
+          OR LOWER(city) LIKE ${search} 
+          OR LOWER(primary_email) LIKE ${search}
+        )`;
+      } else {
+        whereClause = coldSql`${whereClause} AND (
+          LOWER(company_name) LIKE ${search} 
+          OR phone LIKE ${search} 
+          OR LOWER(city) LIKE ${search} 
+          OR LOWER(primary_email) LIKE ${search}
+        )`;
+      }
     }
     if (state) {
       whereClause = coldSql`${whereClause} AND state = ${state}`;

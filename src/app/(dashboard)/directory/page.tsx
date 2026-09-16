@@ -17,17 +17,43 @@ export default async function DirectoryPage() {
     );
   }
 
-  const [initialData, stats] = await Promise.all([
-    getColdVendorsAction({ page: 1, limit: 50 }),
-    getColdDirectoryStatsAction(),
-  ]);
+  let initialData: Awaited<ReturnType<typeof getColdVendorsAction>> = {
+    items: [],
+    totalCount: 0,
+    page: 1,
+    limit: 50,
+    totalPages: 1,
+    error: undefined,
+  };
+
+  let stats = {
+    totalCount: 0,
+    pendingCount: 0,
+    dispatchedCount: 0,
+    convertedCount: 0,
+    topStates: [] as Array<{ state: string; count: number }>,
+    topCategories: [] as Array<{ category: string; count: number }>,
+  };
+
+  try {
+    const [fetchedData, fetchedStats] = await Promise.all([
+      getColdVendorsAction({ page: 1, limit: 50 }),
+      getColdDirectoryStatsAction(),
+    ]);
+    initialData = fetchedData;
+    stats = fetchedStats;
+  } catch (err: any) {
+    console.error('Failed to load initial cold directory data:', err);
+    initialData.error = 'Failed to connect to directory database. Please try again.';
+  }
 
   return (
     <DirectoryClient
-      initialItems={initialData.items}
-      totalCount={initialData.totalCount}
-      initialPage={initialData.page}
+      initialItems={initialData.items || []}
+      totalCount={initialData.totalCount || 0}
+      initialPage={initialData.page || 1}
       stats={stats}
+      initialError={initialData.error}
     />
   );
 }

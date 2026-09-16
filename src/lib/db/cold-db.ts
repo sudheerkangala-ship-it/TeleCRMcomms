@@ -6,7 +6,32 @@ if (!process.env.COLD_DATABASE_URL) {
   dotenv.config();
 }
 
-const coldUrl = process.env.COLD_DATABASE_URL;
+export function normalizeColdDatabaseUrl(rawUrl?: string | null): string | null {
+  if (!rawUrl) return null;
+
+  try {
+    const parsed = new URL(rawUrl);
+    // Direct Supabase database hosts (db.<project-ref>.supabase.co:5432) are IPv6-only.
+    // Automatically route through the IPv4-compatible Supabase connection pooler in ap-south-1.
+    const dbMatch = parsed.hostname.match(/^db\.([a-z0-9]+)\.supabase\.co$/);
+    if (dbMatch) {
+      const projectRef = dbMatch[1];
+      parsed.hostname = 'aws-0-ap-south-1.pooler.supabase.com';
+      parsed.port = '6543';
+      parsed.username = `postgres.${projectRef}`;
+      if (!parsed.searchParams.has('sslmode')) {
+        parsed.searchParams.set('sslmode', 'require');
+      }
+      return parsed.toString();
+    }
+  } catch {
+    // If URL parsing fails, fallback to rawUrl
+  }
+
+  return rawUrl;
+}
+
+const coldUrl = normalizeColdDatabaseUrl(process.env.COLD_DATABASE_URL);
 
 export const coldSql = coldUrl
   ? postgres(coldUrl, {
@@ -14,6 +39,7 @@ export const coldSql = coldUrl
       max: 5,
       idle_timeout: 30,
       connect_timeout: 10,
+      prepare: false,
     })
   : null;
 
