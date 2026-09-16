@@ -58,3 +58,21 @@ export interface ColdVendor {
   dispatched_at: string | null;
   created_at: string;
 }
+
+export interface ColdBuyer {
+  id: string;
+  contact_name: string | null;
+  job_title: string | null;
+  company_name: string;
+  email: string | null;
+  phone: string | null;
+  mobile: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  industry: string | null;
+  status: 'pending' | 'dispatched' | 'contacted' | 'invalid';
+  dispatched_at: string | null;
+  created_at: string;
+}
+
