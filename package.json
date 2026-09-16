@@ -12,6 +12,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:seed": "tsx src/db/seed/run-seed.ts",
+    "leads:pull": "tsx src/scripts/pull-cold-leads.ts",
     "test:unit": "vitest run",
     "test:watch": "vitest"
   },
