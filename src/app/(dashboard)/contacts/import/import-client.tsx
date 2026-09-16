@@ -36,6 +36,7 @@ export function ImportClient() {
   const [duplicateStrategy, setDuplicateStrategy] = useState<'skip' | 'update' | 'flag_for_review'>('skip');
   const [isProcessing, startTransition] = useTransition();
   const [importSummary, setImportSummary] = useState<ImportExecutionSummary | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // File selection and parsing first 20 rows
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -126,11 +127,27 @@ Sunita Rao,Director,Chennai Fasteners Limited,9820099001,sunita@chennaifasteners
 
   // Execute ingestion stream
   const handleRunImport = () => {
+    setErrorMessage(null);
     setStep(3);
     startTransition(async () => {
-      const summary = await uploadAndProcessCsvAction(csvRawText, mapping, duplicateStrategy);
-      setImportSummary(summary);
-      setStep(4);
+      try {
+        const result = await uploadAndProcessCsvAction(csvRawText, mapping, duplicateStrategy);
+        if (result.success && result.summary) {
+          setImportSummary(result.summary);
+          setStep(4);
+        } else {
+          setErrorMessage(result.error || 'Failed to process import.');
+          setStep(2);
+        }
+      } catch (err: any) {
+        console.error('Import execution error:', err);
+        setErrorMessage(
+          err?.message?.includes('data transfer quota') || err?.code === '53000'
+            ? 'Database Quota Exceeded: Your Neon PostgreSQL project has exceeded its data transfer quota. Please upgrade your Neon plan or increase data transfer limits.'
+            : (err?.message || 'An unexpected error occurred during ingestion.')
+        );
+        setStep(2);
+      }
     });
   };
 
@@ -219,6 +236,21 @@ Sunita Rao,Director,Chennai Fasteners Limited,9820099001,sunita@chennaifasteners
           </CardHeader>
 
           <CardContent className="space-y-6">
+            {/* Error Notification Banner */}
+            {errorMessage && (
+              <div className="p-4 rounded-xl border border-red-300 dark:border-red-900/80 bg-red-50/90 dark:bg-red-950/40 text-red-900 dark:text-red-200 flex items-start gap-3 shadow-sm">
+                <AlertTriangle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <strong className="text-xs font-semibold text-red-900 dark:text-red-200 block">
+                    Import Execution Failed
+                  </strong>
+                  <p className="text-xs text-red-800 dark:text-red-300 leading-relaxed">
+                    {errorMessage}
+                  </p>
+                </div>
+              </div>
+            )}
+
             {/* Deduplication Strategy Picker */}
             <div className="p-3.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-800/40 space-y-2">
               <span className="text-xs font-bold text-zinc-800 dark:text-zinc-200">

@@ -43,6 +43,7 @@ interface Contact360DrawerProps {
   currentUserRole: UserRole;
   callers?: Array<{ id: string; name: string }>;
   onContactDeleted?: (contactId: string) => void;
+  onContactAssigned?: (contactId: string, newOwnerId?: string | null) => void;
 }
 
 type SubTab = 'overview' | 'platform' | 'history';
@@ -53,11 +54,23 @@ export function Contact360Drawer({
   currentUserRole,
   callers = [],
   onContactDeleted,
+  onContactAssigned,
 }: Contact360DrawerProps) {
   const [activeTab, setActiveTab] = useState<SubTab>('overview');
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const loadContactData = () => {
+    if (!contactId) return;
+    getContact360(contactId)
+      .then((res) => {
+        setData(res);
+      })
+      .catch((err) => {
+        console.error('Failed to reload contact 360:', err);
+      });
+  };
 
   // Load contact 360 data whenever contactId changes
   useEffect(() => {
@@ -190,6 +203,10 @@ export function Contact360Drawer({
                 ownerId={contact.ownerId}
                 callers={callers}
                 currentUserRole={currentUserRole}
+                onAssigned={(newOwnerId) => {
+                  loadContactData();
+                  onContactAssigned?.(contactId, newOwnerId);
+                }}
                 onDeleted={(deletedId) => {
                   onContactDeleted?.(deletedId);
                   onClose();

@@ -54,10 +54,19 @@ export function FollowUpsClient({
 }: FollowUpsClientProps) {
   const [followUpsList, setFollowUpsList] = useState<FollowUpItem[]>(initialFollowUps);
   const [activeFilter, setActiveFilter] = useState<'all' | 'overdue' | 'today' | 'upcoming'>(initialFilter);
+  const [assigneeFilter, setAssigneeFilter] = useState('all');
   const [rescheduleTarget, setRescheduleTarget] = useState<FollowUpItem | null>(null);
   const [newDueDate, setNewDueDate] = useState('');
   const [rescheduleReason, setRescheduleReason] = useState('');
   const [isPending, startTransition] = useTransition();
+
+  const uniqueAssignees = Array.from(
+    new Set(
+      followUpsList
+        .map((f) => `${f.assigneeFirstName || ''} ${f.assigneeLastName || ''}`.trim())
+        .filter(Boolean)
+    )
+  );
 
   useEffect(() => {
     if (initialFilter) {
@@ -66,8 +75,12 @@ export function FollowUpsClient({
   }, [initialFilter]);
 
   const filtered = followUpsList.filter((f) => {
-    if (activeFilter === 'overdue') return f.isOverdue;
-    if (activeFilter === 'today') return !f.isOverdue;
+    if (activeFilter === 'overdue' && !f.isOverdue) return false;
+    if (activeFilter === 'today' && f.isOverdue) return false;
+    if (assigneeFilter !== 'all') {
+      const fullName = `${f.assigneeFirstName || ''} ${f.assigneeLastName || ''}`.trim();
+      if (fullName !== assigneeFilter) return false;
+    }
     return true;
   });
 
@@ -161,9 +174,26 @@ export function FollowUpsClient({
           </button>
         </div>
 
-        <span className="text-zinc-400 font-mono text-[11px]">
-          SLA Threshold: 4 Hours Max Overdue
-        </span>
+        <div className="flex items-center gap-3">
+          {uniqueAssignees.length > 1 && currentUserRole !== 'caller' && (
+            <select
+              value={assigneeFilter}
+              onChange={(e) => setAssigneeFilter(e.target.value)}
+              className="h-7 px-2 text-xs rounded border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium"
+            >
+              <option value="all">All Assignees</option>
+              {uniqueAssignees.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <span className="text-zinc-400 font-mono text-[11px] hidden sm:inline">
+            SLA Threshold: 4 Hours Max Overdue
+          </span>
+        </div>
       </div>
 
       {/* Follow-up Cards Grid */}

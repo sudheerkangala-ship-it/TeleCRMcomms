@@ -19,7 +19,7 @@ export interface ContactActionsMenuProps {
   callers: Array<{ id: string; name: string }>;
   currentUserRole: UserRole;
   align?: 'left' | 'right';
-  onAssigned?: () => void;
+  onAssigned?: (newOwnerId?: string | null) => void;
   onDeleted?: (contactId: string) => void;
 }
 
@@ -46,7 +46,7 @@ export function ContactActionsMenu({
     startTransition(async () => {
       const res = await unassignContactsAction([contactId], 'Unassigned via contact actions menu');
       if (res.success) {
-        onAssigned?.();
+        onAssigned?.(null);
       } else {
         alert(res.error || 'Failed to unassign contact');
       }
@@ -123,9 +123,9 @@ export function ContactActionsMenu({
           contactName={contactName}
           callers={callers}
           onClose={() => setAssignModalOpen(false)}
-          onAssigned={() => {
+          onAssigned={(assignedId) => {
             setAssignModalOpen(false);
-            onAssigned?.();
+            onAssigned?.(assignedId);
           }}
         />
       )}
@@ -138,7 +138,7 @@ interface AssignContactModalProps {
   contactName: string;
   callers: Array<{ id: string; name: string }>;
   onClose: () => void;
-  onAssigned: () => void;
+  onAssigned: (newOwnerId: string) => void;
 }
 
 function AssignContactModal({ contactId, contactName, callers, onClose, onAssigned }: AssignContactModalProps) {
@@ -152,7 +152,7 @@ function AssignContactModal({ contactId, contactName, callers, onClose, onAssign
     setError(null);
     try {
       await reassignContactsAction([contactId], selectedOwnerId, 'Assigned via contact actions menu');
-      onAssigned();
+      onAssigned(selectedOwnerId);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to assign contact');
     } finally {

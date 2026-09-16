@@ -47,6 +47,7 @@ export const CONTACT_COLUMNS: ColumnDefinition[] = [
   { id: 'contactType', label: 'Role / Type' },
   { id: 'company', label: 'Company & Industry' },
   { id: 'phone', label: 'Mobile & Location' },
+  { id: 'assignee', label: 'Assignee' },
   { id: 'products', label: 'Products' },
   { id: 'lastCall', label: 'Last Call Date' },
   { id: 'followUp', label: 'Follow-up Date' },
@@ -120,6 +121,7 @@ export function ContactsClient({
   // Filters
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
+  const [assigneeFilter, setAssigneeFilter] = useState('all');
   const [slotFilter, setSlotFilter] = useState('all');
   const [connectedFilter, setConnectedFilter] = useState('all');
   const [regFilter, setRegFilter] = useState('all');
@@ -175,6 +177,14 @@ export function ContactsClient({
       if (responseFilter === 'interested' && !resp.includes('interested')) return false;
       if (responseFilter === 'not_interested' && (!resp.includes('not') || !resp.includes('interested'))) return false;
     }
+    // 8. Assignee Filter
+    if (assigneeFilter !== 'all') {
+      if (assigneeFilter === 'unassigned') {
+        if (c.ownerId) return false;
+      } else if (c.ownerId !== assigneeFilter) {
+        return false;
+      }
+    }
     // Search Query across key fields
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -184,7 +194,8 @@ export function ContactsClient({
       const matchEmail = (c.primaryEmail || '').toLowerCase().includes(q);
       const matchProducts = (c.products || '').toLowerCase().includes(q);
       const matchType = (c.contactType || '').toLowerCase().includes(q);
-      if (!matchName && !matchComp && !matchPhone && !matchEmail && !matchProducts && !matchType) return false;
+      const matchAssignee = `${c.ownerFirstName || ''} ${c.ownerLastName || ''}`.toLowerCase().includes(q);
+      if (!matchName && !matchComp && !matchPhone && !matchEmail && !matchProducts && !matchType && !matchAssignee) return false;
     }
     return true;
   });
@@ -205,11 +216,49 @@ export function ContactsClient({
     }
   };
 
+  const handleContactAssigned = (contactId: string, newOwnerId?: string | null) => {
+    const caller = callers.find((c) => c.id === newOwnerId);
+    const [firstName = '', ...rest] = (caller?.name || '').split(' ');
+    const lastName = rest.join(' ');
+    setContactsList((prev) =>
+      prev.map((c) =>
+        c.id === contactId
+          ? {
+              ...c,
+              ownerId: newOwnerId || null,
+              ownerFirstName: newOwnerId ? firstName : null,
+              ownerLastName: newOwnerId ? lastName : null,
+            }
+          : c
+      )
+    );
+  };
+
   const handleReassign = (newOwnerId: string) => {
     if (selectedIds.length === 0 || !newOwnerId) return;
+    const caller = callers.find((c) => c.id === newOwnerId);
+    const [firstName = '', ...rest] = (caller?.name || '').split(' ');
+    const lastName = rest.join(' ');
     startTransition(async () => {
-      await reassignContactsAction(selectedIds, newOwnerId, 'Bulk reassignment from contacts grid');
-      setSelectedIds([]);
+      try {
+        await reassignContactsAction(selectedIds, newOwnerId, 'Bulk reassignment from contacts grid');
+        setContactsList((prev) =>
+          prev.map((c) =>
+            selectedIds.includes(c.id)
+              ? {
+                  ...c,
+                  ownerId: newOwnerId,
+                  ownerFirstName: firstName,
+                  ownerLastName: lastName,
+                }
+              : c
+          )
+        );
+        setSelectedIds([]);
+      } catch (err: any) {
+        console.error('Failed to reassign contacts:', err);
+        alert(err instanceof Error ? err.message : 'Failed to reassign contacts');
+      }
     });
   };
 
@@ -217,8 +266,29 @@ export function ContactsClient({
     if (selectedIds.length === 0) return;
     if (!confirm(`Unassign ${selectedIds.length} selected contact(s) from their current owners?`)) return;
     startTransition(async () => {
-      await unassignContactsAction(selectedIds, 'Bulk unassignment from contacts grid');
-      setSelectedIds([]);
+      try {
+        const res = await unassignContactsAction(selectedIds, 'Bulk unassignment from contacts grid');
+        if (res.success) {
+          setContactsList((prev) =>
+            prev.map((c) =>
+              selectedIds.includes(c.id)
+                ? {
+                    ...c,
+                    ownerId: null,
+                    ownerFirstName: null,
+                    ownerLastName: null,
+                  }
+                : c
+            )
+          );
+          setSelectedIds([]);
+        } else {
+          alert(res.error || 'Failed to unassign contacts');
+        }
+      } catch (err: any) {
+        console.error('Failed to unassign contacts:', err);
+        alert(err instanceof Error ? err.message : 'Failed to unassign contacts');
+      }
     });
   };
 
@@ -282,6 +352,7 @@ export function ContactsClient({
         MOBILE: c.primaryPhone || '',
         Email: c.primaryEmail || '',
         'Contact Role': c.contactType === 'both' ? 'Buyer & Seller' : c.contactType || 'unknown',
+        Assignee: `${c.ownerFirstName || ''} ${c.ownerLastName || ''}`.trim() || 'Unassigned',
         Products: c.products || '',
         City: c.city || '',
         State: c.state || '',
@@ -360,14 +431,14 @@ export function ContactsClient({
           <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
           <input
             type="text"
-            placeholder="Search by name, role (buyer/seller), title, mobile, company, location, or products..."
+            placeholder="Search by name, role (buyer/seller), title, mobile, company, assignee, or products..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full h-8 pl-8 pr-3 text-xs rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 focus:outline-none focus:ring-1 focus:ring-blue-500"
           />
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs">
           {/* 1. Contact Role Filter */}
           <select
             value={roleFilter}
@@ -380,7 +451,22 @@ export function ContactsClient({
             <option value="both">Both (Buyer & Seller)</option>
           </select>
 
-          {/* 2. Registration Status Filter */}
+          {/* 2. Assignee Filter */}
+          <select
+            value={assigneeFilter}
+            onChange={(e) => setAssigneeFilter(e.target.value)}
+            className="h-7 px-2 text-xs rounded border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/60 text-zinc-700 dark:text-zinc-300 font-medium"
+          >
+            <option value="all">Assignee: All</option>
+            <option value="unassigned">Unassigned</option>
+            {callers.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          {/* 3. Registration Status Filter */}
           <select
             value={regFilter}
             onChange={(e) => setRegFilter(e.target.value)}
@@ -394,7 +480,7 @@ export function ContactsClient({
             <option value="not_registered">Not Registered</option>
           </select>
 
-          {/* 3. Buyer RFQ Filter */}
+          {/* 4. Buyer RFQ Filter */}
           <select
             value={rfqFilter}
             onChange={(e) => setRfqFilter(e.target.value)}
@@ -405,7 +491,7 @@ export function ContactsClient({
             <option value="not_raised">Not Raised RFQ</option>
           </select>
 
-          {/* 4. Seller Quoting Filter */}
+          {/* 5. Seller Quoting Filter */}
           <select
             value={quoteFilter}
             onChange={(e) => setQuoteFilter(e.target.value)}
@@ -416,7 +502,7 @@ export function ContactsClient({
             <option value="not_quoted">No Quotes Yet</option>
           </select>
 
-          {/* 5. Hourly Slot Filter */}
+          {/* 6. Hourly Slot Filter */}
           <select
             value={slotFilter}
             onChange={(e) => setSlotFilter(e.target.value)}
@@ -430,7 +516,7 @@ export function ContactsClient({
             ))}
           </select>
 
-          {/* 6. Connected / Not Filter */}
+          {/* 7. Connected / Not Filter */}
           <select
             value={connectedFilter}
             onChange={(e) => setConnectedFilter(e.target.value)}
@@ -441,7 +527,7 @@ export function ContactsClient({
             <option value="not_connected">Not Connected (Retry)</option>
           </select>
 
-          {/* 7. Response Filter */}
+          {/* 8. Response Filter */}
           <select
             value={responseFilter}
             onChange={(e) => setResponseFilter(e.target.value)}
@@ -540,6 +626,7 @@ export function ContactsClient({
                 {isColVisible('contactType') && <th className="py-2.5 px-3 whitespace-nowrap">Role / Type</th>}
                 {isColVisible('company') && <th className="py-2.5 px-3">Company & Industry</th>}
                 {isColVisible('phone') && <th className="py-2.5 px-3">MOBILE & Location</th>}
+                {isColVisible('assignee') && <th className="py-2.5 px-3 whitespace-nowrap">Assignee</th>}
                 {isColVisible('products') && <th className="py-2.5 px-3">Products</th>}
                 {isColVisible('lastCall') && <th className="py-2.5 px-3 whitespace-nowrap">Last Call Date</th>}
                 {isColVisible('followUp') && <th className="py-2.5 px-3 whitespace-nowrap">Follow-up Date</th>}
@@ -671,7 +758,30 @@ export function ContactsClient({
                         </td>
                       )}
 
-                      {/* 5. Products */}
+                      {/* 5. Assignee */}
+                      {isColVisible('assignee') && (
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          {c.ownerFirstName || c.ownerLastName ? (
+                            <div className="flex items-center gap-1.5 text-zinc-700 dark:text-zinc-300">
+                              <span className="w-5 h-5 rounded-full bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 text-[10px] font-bold flex items-center justify-center shrink-0">
+                                {(c.ownerFirstName?.[0] || c.ownerLastName?.[0] || 'U').toUpperCase()}
+                              </span>
+                              <span
+                                className="truncate max-w-[110px] font-medium"
+                                title={`${c.ownerFirstName || ''} ${c.ownerLastName || ''}`.trim()}
+                              >
+                                {`${c.ownerFirstName || ''} ${c.ownerLastName || ''}`.trim()}
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-400">
+                              Unassigned
+                            </span>
+                          )}
+                        </td>
+                      )}
+
+                      {/* 6. Products */}
                       {isColVisible('products') && (
                         <td className="py-3 px-3">
                           <div className="max-w-[130px] truncate text-zinc-700 dark:text-zinc-300 font-medium" title={c.products || '-'}>
@@ -856,6 +966,7 @@ export function ContactsClient({
                               ownerId={c.ownerId}
                               callers={callers}
                               currentUserRole={currentUserRole}
+                              onAssigned={(newOwnerId) => handleContactAssigned(c.id, newOwnerId)}
                               onDeleted={handleContactDeleted}
                             />
                           </div>
@@ -876,6 +987,7 @@ export function ContactsClient({
         onClose={() => setDrawerContactId(null)}
         currentUserRole={currentUserRole}
         callers={callers}
+        onContactAssigned={handleContactAssigned}
         onContactDeleted={handleContactDeleted}
       />
 

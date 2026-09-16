@@ -979,37 +979,66 @@ export async function deleteContactsAction(contactIds: string[], reason?: string
   }
 }
 
+export interface UploadImportActionResult {
+  success: boolean;
+  summary?: ImportExecutionSummary;
+  error?: string;
+}
+
 export async function uploadAndProcessCsvAction(
   csvText: string,
   mapping: ColumnMapping,
   duplicateStrategy: 'skip' | 'update' | 'flag_for_review'
-): Promise<ImportExecutionSummary> {
-  const currentUser = await requireRole(['admin', 'manager']);
+): Promise<UploadImportActionResult> {
+  try {
+    const currentUser = await requireRole(['admin', 'manager']);
 
-  const summary = await processCsvImportStream({
-    csvContent: csvText,
-    mapping,
-    duplicateStrategy,
-    uploadedBy: currentUser.id,
-  });
+    const summary = await processCsvImportStream({
+      csvContent: csvText,
+      mapping,
+      duplicateStrategy,
+      uploadedBy: currentUser.id,
+    });
 
-  await logActivity({
-    actorId: currentUser.id,
-    actorRole: currentUser.role,
-    entityType: 'import',
-    entityId: summary.batchId,
-    action: 'create',
-    afterData: {
-      totalRows: summary.totalRows,
-      createdCount: summary.createdCount,
-      updatedCount: summary.updatedCount,
-      failedCount: summary.failedCount,
-    },
-    source: 'ui',
-  });
+    try {
+      await logActivity({
+        actorId: currentUser.id,
+        actorRole: currentUser.role,
+        entityType: 'import',
+        entityId: summary.batchId,
+        action: 'create',
+        afterData: {
+          totalRows: summary.totalRows,
+          createdCount: summary.createdCount,
+          updatedCount: summary.updatedCount,
+          failedCount: summary.failedCount,
+        },
+        source: 'ui',
+      });
+    } catch (auditErr) {
+      console.warn('Audit logging failed for import batch:', auditErr);
+    }
 
-  revalidatePath('/contacts');
-  return summary;
+    try {
+      revalidatePath('/contacts');
+    } catch {
+      // Ignore when running outside request scope
+    }
+    return { success: true, summary };
+  } catch (err: any) {
+    console.error('uploadAndProcessCsvAction error:', err);
+    let errorMessage = err?.message || 'Failed to process import.';
+
+    if (err?.code === '53000' || err?.message?.includes('data transfer quota')) {
+      errorMessage =
+        'Database Quota Exceeded: Your Neon PostgreSQL project has exceeded its data transfer quota. Please upgrade your Neon plan or increase data transfer limits.';
+    } else if (err?.code === 'ECONNREFUSED' || err?.message?.includes('ECONNREFUSED')) {
+      errorMessage =
+        'Database Connection Error: Unable to connect to the PostgreSQL database. Please verify your connection string and network status.';
+    }
+
+    return { success: false, error: errorMessage };
+  }
 }
 
 export interface CandidatePair {
