@@ -64,9 +64,7 @@ export const companies = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    index('idx_companies_normalised_name').on(table.normalisedName),
-    index('idx_companies_industry').on(table.industry),
-    index('idx_companies_state_city').on(table.state, table.city),
+    index('idx_companies_normalised_name').using('hash', table.normalisedName),
   ]
 );
 
@@ -109,11 +107,19 @@ export const contacts = pgTable(
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
   },
   (table) => [
-    index('idx_contacts_owner_next_action').on(table.ownerId, table.nextActionAt),
-    index('idx_contacts_lifecycle_stage').on(table.lifecycleStage),
+    index('idx_contacts_owner_next_action')
+      .on(table.ownerId, table.nextActionAt)
+      .where(sql`next_action_at IS NOT NULL`),
+    index('idx_contacts_lifecycle_stage')
+      .on(table.lifecycleStage)
+      .where(sql`lifecycle_stage != 'lead'`),
     index('idx_contacts_city_state').on(table.city, table.state),
-    index('idx_contacts_last_contacted').on(table.lastContactedAt),
-    index('idx_contacts_follow_up_date').on(table.followUpDate),
+    index('idx_contacts_last_contacted')
+      .on(table.lastContactedAt)
+      .where(sql`last_contacted_at IS NOT NULL`),
+    index('idx_contacts_follow_up_date')
+      .on(table.followUpDate)
+      .where(sql`follow_up_date IS NOT NULL`),
     uniqueIndex('uniq_idx_contacts_phone_active')
       .on(table.primaryPhone)
       .where(sql`deleted_at IS NULL`),
